@@ -330,6 +330,7 @@ li.is-imp .item{font-weight:700}
 .tut-btns{display:flex;gap:10px}.tut-btns .do-btn{flex:1}.tut-btns .do-btn.is-outline{flex:0 0 auto;padding-inline:20px}
 @media(prefers-reduced-motion:reduce){.splash img,.tut-orb{animation:none}.splash{transition:none}}
 .bkask{margin-top:14px;padding:14px 16px;border-radius:var(--radius-md);background:var(--soft);color:var(--on-soft)}.bkask>b{display:block;word-break:break-all}.bkask span{display:block;font-size:14px;margin-top:2px}.bkask p{margin:10px 0 12px;font-size:14px}
+.acct-who{margin:6px 0 0;font-weight:600;word-break:break-all}.acct-st{margin:0;font-size:14px;color:var(--ink-muted)}.acct-st[data-s=error],.acct-err{color:var(--danger);font-size:14px;margin:8px 0 0}.bkask .stack .do-btn{width:100%}
 </style></head>
 <body data-theme="day">
 <script>try{const t=localStorage.getItem('dreamon.theme');if(['day','night'].includes(t))document.body.dataset.theme=t}catch(e){}</script>
@@ -380,7 +381,7 @@ S.port.forEach(p=>{p.yr??=1;p.tags??=[]});
 {const sm={'영어 에세이 제출':'perf','고전시가 학습지':'hw','프랑스어 말하기 수행':'perf','신문기사 정리':'hw','수학 독서록 제출':'perf'};S.todos.forEach(t=>t.ty??=(S.sample&&sm[t.t])||'task')}
 S.memos??=S.sample?[{id:uid(),cat:'진로',t:'관심 학과 비교',body:'학과마다 배우는 과목과 졸업 후 진로 적어 보기',d:new Date(Date.now()-3*864e5).toISOString()},{id:uid(),cat:'동아리',t:'다음 발표 피드백 정리',body:'자료 출처 표기, 그래프 축 이름 빠뜨리지 않기',d:new Date(Date.now()-864e5).toISOString()}]:[];
 S.subs??=BASE.map(([k,n])=>({k,n,c:k}));syncSubs();
-const save=()=>{try{localStorage.setItem('dreamon.data',JSON.stringify(S))}catch(e){}};
+const save=()=>{try{localStorage.setItem('dreamon.data',JSON.stringify(S));localStorage.setItem('dreamon.rev',String(Date.now()))}catch(e){}window.DreamOnSync?.push?.()};
 let V={p:'home',dsel:rel(0),tab:{},sel:rel(0),mon:rel(0).slice(0,7),ts:'korean'},draft=null,undo=null,tid,lastFocus;
 const runMin=()=>S.run?(Date.now()-S.run.at)/6e4:0;
 const dayMin=k=>Object.values(S.study[k]||{}).reduce((a,b)=>a+b,0)+(k===rel(0)?runMin():0);
@@ -575,6 +576,7 @@ settings(){const c=document.body.dataset.theme;return top_('Settings','설정')+
  <section class="do-card"><h2 class="card-title">과목</h2><p class="do-muted" style="margin:4px 0 0;font-size:14px">여기 순서대로 플래너, 타임테이블, 성적 입력에 나와요.</p>
  <ul class="subl">${S.subs.filter(x=>!x.off).map((x,i,a)=>`<li><button class="sdot" data-subc="${x.k}" aria-expanded="${V.subc===x.k}" aria-label="${esc(x.n)} 색 바꾸기"><i style="background:var(--sc-${x.k})"></i></button><input class="sname" data-subn="${x.k}" value="${esc(x.n)}" maxlength="10" aria-label="과목 이름" autocomplete="off"><button class="do-iconbtn up" data-submv="${x.k}:-1" aria-label="${esc(x.n)} 위로" ${i?'':'disabled'}>${ic('prev')}</button><button class="do-iconbtn dn" data-submv="${x.k}:1" aria-label="${esc(x.n)} 아래로" ${i<a.length-1?'':'disabled'}>${ic('prev')}</button><button class="do-iconbtn" data-subdel="${x.k}" aria-label="${esc(x.n)} 삭제">${ic('trash')}</button></li>${V.subc===x.k?`<li class="spal" role="radiogroup" aria-label="${esc(x.n)} 색">${PAL.map(c=>`<button role="radio" aria-checked="${x.c===c}" data-subcol="${x.k}:${c}" aria-label="${NM(c)===x.n?'':''}${{korean:'빨강',english:'청록',math:'파랑',social:'주황',science:'초록',history:'자주',french:'하늘'}[c]}"><i style="background:var(--subject-${c})"></i></button>`).join('')}</li>`:''}`).join('')}</ul>
  <div class="sadd"><label class="do-field" style="flex:1"><span>과목 추가</span><input id="subnew" maxlength="10" placeholder="예: 심화영어" autocomplete="off"></label><button class="do-btn" data-subadd>추가</button></div></section>
+ ${acctCard()}
  <section class="do-card stack"><h2 class="card-title">백업</h2><p class="do-muted" style="margin:6px 0 0">기록 전체를 파일 하나로 받아 두면, 브라우저 기록이 지워지거나 기기를 바꿔도 불러와서 이어 쓸 수 있어요. ${bkLast()?'마지막 백업: '+bkLast():'아직 백업한 적이 없어요.'}</p>
  <div class="two"><button class="do-btn" data-bk-out>내보내기</button><button class="do-btn is-outline" data-bk-in>불러오기</button></div><input type="file" id="bkfile" accept=".json,application/json" hidden>
  ${bkPend?`<div class="bkask" role="alert"><b>${esc(bkPend.file)}</b><span>${bkPend.when?esc(bkPend.when)+'에 만든 백업 · ':''}할 일 ${bkPend.n.todos}개 · 포트폴리오 ${bkPend.n.port}개 · 성적 ${bkPend.n.grades}개</span><p>불러오면 지금 기록이 이 파일 내용으로 <b>바뀌어요</b>. 지금 기록이 필요하면 먼저 내보내 두세요.</p><div class="two"><button class="do-btn is-danger" data-bk-apply>이 파일로 바꾸기</button><button class="do-btn is-outline" data-bk-cancel>취소</button></div></div>`:''}</section>
@@ -625,6 +627,7 @@ const wipe=()=>{const o=S;S={v:2,subs:o.subs,memos:[],name:o.name,todos:[],days:
 document.addEventListener('click',e=>{
  if(e.target.id==='veil')return close_();
  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.acct){const Y=window.DreamOnSync;if(Y)({login:Y.login,logout:Y.logout,cloud:()=>Y.resolve('cloud'),local:()=>Y.resolve('local')})[d.acct]?.();return}
  if('bkOut'in d){bkOut();return}if('bkIn'in d){const f=$('#bkfile');f.value='';f.click();return}if('bkApply'in d){bkApply();return}if('bkCancel'in d){bkPend=null;draw(1);$('[data-bk-in]').focus();return}
  if(d.tut){if(d.tut==='next'){tutName();tutI++;tutDraw()}else if(d.tut==='prev'){tutName();tutI--;tutDraw()}else tutClose();return}
  if(d.tutOpen!==undefined){tutOpen();return}
@@ -744,9 +747,20 @@ function bkRead(f){if(!f)return;if(f.size>5e6)return toast('파일이 너무 커
   const d=j&&j.app==='dream-on'&&j.data;if(!d||d.v!==2||!Array.isArray(d.todos)||!Array.isArray(d.port))return toast('드림 온 백업 파일이 아니에요.');
   bkPend={file:f.name,data:d,extra:j.extra&&typeof j.extra==='object'?j.extra:{},when:j.exportedAt?new Date(j.exportedAt).toLocaleDateString('ko-KR',{year:'numeric',month:'long',day:'numeric'}):'',n:{todos:d.todos.length,port:d.port.length,grades:(d.school||[]).length+(d.mock||[]).length}};draw(1);$('[data-bk-apply]')?.focus()};
  r.onerror=()=>toast('파일을 읽지 못했어요.');r.readAsText(f)}
-function bkApply(){if(!bkPend)return;try{localStorage.setItem('dreamon.prev',JSON.stringify(S));localStorage.setItem('dreamon.data',JSON.stringify(bkPend.data));Object.entries(bkPend.extra).forEach(([k,v])=>{if(XK.includes(k)&&typeof v==='string')localStorage.setItem(k,v)});localStorage.setItem('dreamon.tut','1')}catch(e){return toast('저장 공간이 부족해서 불러오지 못했어요.')}
+function bkApply(){if(!bkPend)return;try{localStorage.setItem('dreamon.prev',JSON.stringify(S));localStorage.setItem('dreamon.data',JSON.stringify(bkPend.data));Object.entries(bkPend.extra).forEach(([k,v])=>{if(XK.includes(k)&&typeof v==='string')localStorage.setItem(k,v)});localStorage.setItem('dreamon.tut','1');localStorage.setItem('dreamon.rev',String(Date.now()))}catch(e){return toast('저장 공간이 부족해서 불러오지 못했어요.')}
  location.reload()}
+function acctCard(){const Y=window.DreamOnSync;if(!Y)return '';const a=Y.state,t=a.at?new Date(a.at).toLocaleTimeString('ko-KR',{hour:'numeric',minute:'2-digit'}):'';
+ const st={saving:'저장하는 중…',synced:`모든 기록이 계정에 저장됐어요${t?' · '+t:''}`,offline:'인터넷이 끊겼어요. 연결되면 자동으로 저장해요.',error:a.err||'저장하지 못했어요.',loading:'계정 기록을 확인하는 중…'}[a.status]||'';
+ let body;
+ if(!a.ready)body='<p class="do-muted" style="margin:6px 0 0">로그인 기능을 불러오는 중이에요.</p>';
+ else if(!a.user)body=`<p class="do-muted" style="margin:6px 0 0">구글 계정으로 로그인하면 휴대폰과 컴퓨터에서 같은 기록을 이어 쓸 수 있어요. 기록은 내 계정에만 저장돼요.</p>${a.err?`<p class="acct-err" role="alert">${esc(a.err)}</p>`:''}<button class="do-btn" data-acct="login"${a.busy?' disabled':''}>${a.busy?'로그인하는 중…':'Google 계정으로 로그인'}</button>`;
+ else if(a.conflict){const c=a.conflict;body=`<p class="acct-who">${esc(a.user.email||a.user.name||'')}</p><div class="bkask" role="alert"><b>어느 기록을 쓸까요?</b><p>이 기기에 있는 기록과 계정에 저장된 기록${c.when?`(${esc(c.when)} 저장)`:''}이 달라요. 고르지 않은 쪽은 사라져요. 걱정되면 먼저 아래 백업에서 내보내 두세요.</p><div class="stack"><button class="do-btn" data-acct="cloud">계정 기록 쓰기</button><button class="do-btn is-outline" data-acct="local">이 기기 기록으로 계정 덮어쓰기</button></div></div>`}
+ else body=`<p class="acct-who">${esc(a.user.email||a.user.name||'')}</p><p class="acct-st" data-s="${a.status}" aria-live="polite">${esc(st)}</p><button class="do-btn is-outline" data-acct="logout">로그아웃</button><p class="do-muted" style="margin:0;font-size:14px">로그아웃해도 이 기기의 기록은 남아 있어요.</p>`;
+ return `<section class="do-card stack"><h2 class="card-title">계정</h2>${body}</section>`}
+window.DreamOn={get:()=>S,put:d=>{S=d;S.tt??={};S.memos??=[];S.port.forEach(p=>{p.yr??=1;p.tags??=[]});S.subs??=BASE.map(([k,n])=>({k,n,c:k}));syncSubs();try{localStorage.setItem('dreamon.data',JSON.stringify(S))}catch(e){}if(!tutOn)draw(1)},redraw:()=>{if(V.p==='settings'&&!tutOn){const f=document.activeElement?.dataset?.acct;draw(1);if(f)($(`[data-acct="${f}"]`)||$('[data-acct]'))?.focus()}},toast:m=>toast(m)};
 const H=window.claude?.hot,hot=()=>H?.snapshot?.(()=>({V,draft,G})),boot=d=>{const warm=!!d?.V;if(d?.V)V=d.V;if(d?.draft)draft=d.draft;if(d?.G)G=d.G;draw();sheet();hot();if(!warm)splashRun(()=>{if(!tutSeen)tutOpen()})};
 H?.ready?H.ready(boot):boot(H?.data);document.addEventListener('click',()=>hot());
 }
-</script></body></html>
+</script>
+<script src="firebase-config.js"></script>
+<script type="module" src="sync.js"></script></body></html>
