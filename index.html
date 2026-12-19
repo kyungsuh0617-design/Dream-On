@@ -178,7 +178,7 @@ html,body{margin:0;height:100%;overflow:hidden}
 body{background:var(--page)}
 body[data-theme="night"]{color-scheme:dark}
 .do-app{position:relative;height:100dvh;max-width:480px;margin:0 auto;display:flex;flex-direction:column;overflow:hidden}
-main{flex:1;overflow-y:auto;padding:calc(env(safe-area-inset-top) + 20px) var(--space-4) 28px;outline:none}
+main{flex:1;overflow-y:auto;overflow-x:hidden;padding:calc(env(safe-area-inset-top) + 20px) var(--space-4) 28px;outline:none}
 main>*+*{margin-top:var(--space-3)}
 .hero{min-height:296px;display:flex;flex-direction:column;justify-content:flex-start;gap:14px;color:var(--on-scene);padding:4px 8px 28px;text-shadow:0 1px 14px rgba(8,16,60,.45)}
 .hero .greeting{margin:12px 0 0;overflow-wrap:anywhere}.hero .greeting svg{color:var(--accent);margin-left:4px}
@@ -241,7 +241,7 @@ body[data-theme="night"] .gr input{color-scheme:dark}
 .ptag{color:var(--primary-text);font-weight:600}
 .psub{display:flex;align-items:center;gap:8px;margin:16px 0 0;font-size:15px;font-weight:700}.psub span:last-child{font-size:13px;color:var(--ink-muted);font-weight:500}
 .do-card>h2+.psub{margin-top:10px}.psub+.do-list>li:first-child{border-top:0}
-.ptags{margin:0 -16px;padding:2px 16px}
+.chips.row.ptags{margin:0 calc(-1 * var(--space-4));padding:2px var(--space-4);overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y}.chips.row>button{flex:none}
 .chips.sug{gap:6px}.chips.sug button{min-height:36px;padding:4px 12px;font-size:14px}
 .pmeta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:8px 0 0;font-size:14px;color:var(--ink-muted)}
 .do-seg button[aria-checked="true"]{background:var(--primary);color:var(--on-primary);background-image:linear-gradient(180deg,rgba(255,255,255,.26),rgba(255,255,255,0) 52%,rgba(0,0,0,.1));box-shadow:inset 0 1px 0 rgba(255,255,255,.42),inset 0 -2px 0 rgba(0,0,0,.14),0 6px 14px -4px rgba(10,20,60,.4)}
