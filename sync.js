@@ -5,7 +5,7 @@
 //   - 잠금을 켜면: 포트폴리오(S.port)와 성적(S.school, S.mock)을 동기화 비밀번호로 이 기기 안에서
 //     암호화(PBKDF2 + AES-GCM)한 뒤 한 덩어리로 저장한다. Firebase 프로젝트 주인도 내용을 볼 수 없다.
 //     비밀번호는 어디에도 저장하거나 보내지 않는다.
-//   - 잠금을 끄면(선택): 포트폴리오는 다른 기록처럼 그대로 저장하고, 성적은 계정에 올리지 않는다.
+//   - 잠금을 끄면(선택): 포트폴리오와 성적도 다른 기록처럼 그대로 저장한다.
 //
 // firebase-config.js 에 설정이 없으면 아무것도 하지 않는다.
 const cfg = window.DREAMON_FIREBASE;
@@ -79,7 +79,7 @@ async function start() {
     && GRADES.every(k => !(k in sec) || J(S[k]) === J(sec[k]));
 
   const portOf = async c => {
-    if (!c.kdf) return { port: JSON.parse(c.portData || '[]') };
+    if (!c.kdf) return { port: JSON.parse(c.portData || '[]'), ...(c.gradeData ? JSON.parse(c.gradeData) : {}) };
     const o = await open(key, c.port);
     return Array.isArray(o) ? { port: o } : o;
   };
@@ -100,13 +100,14 @@ async function start() {
     try {
       const S = App().get();
       const plain = JSON.stringify(shared(S));
-      const port = key ? await seal(key, { port: S.port || [], school: S.school || [], mock: S.mock || [] }) : null, portData = key ? null : JSON.stringify(S.port || []);
-      if (plain.length + (port ? port.ct.length : portData.length) > MAX) { writing = false; return set({ status: 'error', err: '기록이 너무 많아 계정에 저장할 수 없어요. 설정 → 백업으로 파일을 받아 두세요.' }) }
+      const port = key ? await seal(key, { port: S.port || [], school: S.school || [], mock: S.mock || [] }) : null, portData = key ? null : JSON.stringify(S.port || []),
+        gradeData = key ? null : JSON.stringify({ school: S.school || [], mock: S.mock || [] });
+      if (plain.length + (port ? port.ct.length : portData.length + gradeData.length) > MAX) { writing = false; return set({ status: 'error', err: '기록이 너무 많아 계정에 저장할 수 없어요. 설정 → 백업으로 파일을 받아 두세요.' }) }
       const rev = num(REV_KEY) || Date.now();
       set({ status: navigator.onLine ? 'saving' : 'offline' });
       await F.setDoc(ref, key
         ? { app: 'dream-on', format: 2, lock: true, data: plain, port, kdf: { salt: b64(salt), iter: ITER }, rev, device, updatedAt: F.serverTimestamp() }
-        : { app: 'dream-on', format: 2, lock: false, data: plain, portData, rev, device, updatedAt: F.serverTimestamp() });
+        : { app: 'dream-on', format: 2, lock: false, data: plain, portData, gradeData, rev, device, updatedAt: F.serverTimestamp() });
       ls.set(SYNC_KEY, rev);
       set({ status: 'synced', at: Date.now(), err: '' });
     } catch (e) { console.error(e); set({ status: 'error', err: msg(e) }) }
@@ -116,7 +117,7 @@ async function start() {
   const push = () => { if (!ref || state.conflict || state.needPass) return; clearTimeout(timer); set({ status: navigator.onLine ? 'saving' : 'offline' }); timer = setTimeout(write, 1200) };
 
   // 계정 기록으로 바꾸되, 성적은 이 기기 것을 그대로 둔다
-  // 계정 기록으로 바꾼다. 계정에 성적이 없으면(잠금 꺼짐) 이 기기 성적을 그대로 둔다
+  // 계정 기록으로 바꾼다. 계정에 성적이 없으면(예전 형식) 이 기기 성적을 그대로 둔다
   function useCloud(plain, sec, rev, dropSampleGrades = false) {
     const L = App().get();
     const next = { ...plain, port: sec.port };
@@ -148,7 +149,7 @@ async function start() {
         if (await loadKey(c.kdf.salt)) set({ locked: true });
         else { key = null; cloud = c; return set({ needPass: 'unlock', passMode: '', locked: true, passErr: was ? '다른 기기에서 동기화 비밀번호를 바꿨어요. 새 비밀번호를 입력해 주세요.' : '다른 기기에서 포트폴리오와 성적 잠금을 켰어요. 동기화 비밀번호를 입력해 주세요.' }) }
       }
-      if (!c.kdf && key) { key = null; salt = null; ls.del(KEY_PREFIX + uid); set({ locked: false }); App().toast('다른 기기에서 잠금을 껐어요. 성적은 이 기기에만 남아요.') }
+      if (!c.kdf && key) { key = null; salt = null; ls.del(KEY_PREFIX + uid); set({ locked: false }); App().toast('다른 기기에서 잠금을 껐어요.') }
       // 다른 기기에서 더 새로 저장했고, 이 기기에 아직 안 올린 변경이 없을 때만 받아 온다
       if (c.device !== device && c.rev > num(SYNC_KEY) && num(REV_KEY) <= num(SYNC_KEY)) {
         try { useCloud(JSON.parse(c.data), await portOf(c), c.rev) } catch (e) { console.error(e) }
@@ -256,7 +257,7 @@ async function start() {
     async disableLock() {
       key = null; salt = null; ls.del(KEY_PREFIX + uid);
       set({ locked: false }); ls.set(REV_KEY, Date.now()); await write();
-      App().toast('잠금을 껐어요. 성적은 이제 이 기기에만 있어요.');
+      App().toast('잠금을 껐어요.');
     },
   });
   set({ ready: true });
