@@ -2,17 +2,17 @@
 //
 // 기록마다 저장되는 곳이 다르다.
 //   - 일정, 할 일, 타임테이블, 메모장 등: 계정(Firestore)에 그대로 저장
-//   - 포트폴리오(S.port): 잠금을 켜면 동기화 비밀번호로 이 기기 안에서 암호화(AES-GCM)한 뒤 저장.
-//     Firebase 프로젝트 주인도 내용을 볼 수 없다. 비밀번호는 어디에도 저장하거나 보내지 않는다.
-//     잠금을 끄면 다른 기록처럼 그대로 저장한다(선택).
-//   - 성적(S.school, S.mock): 계정에 올리지 않는다. 이 기기와 백업 파일에만 있다.
+//   - 잠금을 켜면: 포트폴리오(S.port)와 성적(S.school, S.mock)을 동기화 비밀번호로 이 기기 안에서
+//     암호화(PBKDF2 + AES-GCM)한 뒤 한 덩어리로 저장한다. Firebase 프로젝트 주인도 내용을 볼 수 없다.
+//     비밀번호는 어디에도 저장하거나 보내지 않는다.
+//   - 잠금을 끄면(선택): 포트폴리오는 다른 기록처럼 그대로 저장하고, 성적은 계정에 올리지 않는다.
 //
 // firebase-config.js 에 설정이 없으면 아무것도 하지 않는다.
 const cfg = window.DREAMON_FIREBASE;
 const V = '13.5.1';
 const ITER = 600000;            // PBKDF2 반복 횟수
 const MAX = 900000;             // Firestore 문서 한도(1MiB)보다 여유 있게
-const LOCAL_ONLY = ['school', 'mock'];
+const GRADES = ['school', 'mock'];
 const DEV_KEY = 'dreamon.device', REV_KEY = 'dreamon.rev', SYNC_KEY = 'dreamon.synced', UID_KEY = 'dreamon.uid', KEY_PREFIX = 'dreamon.key.';
 
 const ls = {
@@ -72,10 +72,17 @@ async function start() {
 
   const when = ms => ms ? new Date(ms).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
   // 계정에 올라가는 부분(성적 빼고, 포트폴리오는 따로)
-  const shared = S => { const o = { ...S }; delete o.port; LOCAL_ONLY.forEach(k => delete o[k]); return o };
-  const sameAs = (S, plain, port) => JSON.stringify(shared(S)) === JSON.stringify(plain) && JSON.stringify(S.port) === JSON.stringify(port);
+  const shared = S => { const o = { ...S }; delete o.port; GRADES.forEach(k => delete o[k]); return o };
+  const J = v => JSON.stringify(v ?? []);
+  // sec = { port, school?, mock? } : 잠근 덩어리에는 성적도 들어 있다(예전 형식은 포트폴리오 배열만)
+  const sameAs = (S, plain, sec) => JSON.stringify(shared(S)) === JSON.stringify(plain) && J(S.port) === J(sec.port)
+    && GRADES.every(k => !(k in sec) || J(S[k]) === J(sec[k]));
 
-  const portOf = async c => c.kdf ? open(key, c.port) : JSON.parse(c.portData || '[]');
+  const portOf = async c => {
+    if (!c.kdf) return { port: JSON.parse(c.portData || '[]') };
+    const o = await open(key, c.port);
+    return Array.isArray(o) ? { port: o } : o;
+  };
   const saveKey = async () => ls.set(KEY_PREFIX + uid, JSON.stringify({ salt: b64(salt), k: b64(await crypto.subtle.exportKey('raw', key)) }));
   async function loadKey(saltB64) {
     try {
@@ -93,7 +100,7 @@ async function start() {
     try {
       const S = App().get();
       const plain = JSON.stringify(shared(S));
-      const port = key ? await seal(key, S.port || []) : null, portData = key ? null : JSON.stringify(S.port || []);
+      const port = key ? await seal(key, { port: S.port || [], school: S.school || [], mock: S.mock || [] }) : null, portData = key ? null : JSON.stringify(S.port || []);
       if (plain.length + (port ? port.ct.length : portData.length) > MAX) { writing = false; return set({ status: 'error', err: '기록이 너무 많아 계정에 저장할 수 없어요. 설정 → 백업으로 파일을 받아 두세요.' }) }
       const rev = num(REV_KEY) || Date.now();
       set({ status: navigator.onLine ? 'saving' : 'offline' });
@@ -109,22 +116,25 @@ async function start() {
   const push = () => { if (!ref || state.conflict || state.needPass) return; clearTimeout(timer); set({ status: navigator.onLine ? 'saving' : 'offline' }); timer = setTimeout(write, 1200) };
 
   // 계정 기록으로 바꾸되, 성적은 이 기기 것을 그대로 둔다
-  function useCloud(plain, port, rev, dropSampleGrades = false) {
+  // 계정 기록으로 바꾼다. 계정에 성적이 없으면(잠금 꺼짐) 이 기기 성적을 그대로 둔다
+  function useCloud(plain, sec, rev, dropSampleGrades = false) {
     const L = App().get();
-    const next = { ...plain, port };
-    LOCAL_ONLY.forEach(k => next[k] = dropSampleGrades ? [] : (L[k] || []));
+    const next = { ...plain, port: sec.port };
+    GRADES.forEach(k => next[k] = k in sec ? sec[k] : dropSampleGrades ? [] : (L[k] || []));
     App().put(next);
     ls.set(REV_KEY, rev); ls.set(SYNC_KEY, rev);
     set({ conflict: null, status: 'synced', at: Date.now(), err: '' });
   }
 
   async function merge(c) {
-    const plain = JSON.parse(c.data), port = await portOf(c);
+    const plain = JSON.parse(c.data), sec = await portOf(c);
     const L = App().get();
     const localEdited = num(REV_KEY) > num(SYNC_KEY);
-    if (sameAs(L, plain, port)) { ls.set(SYNC_KEY, c.rev); set({ status: 'synced', at: Date.now() }) }
-    else if (L.sample || !localEdited || (ls.get(UID_KEY + '.prev') === uid && c.rev > num(REV_KEY))) useCloud(plain, port, c.rev, !!L.sample); // 처음 받을 때 이 기기가 예시 기록이면 예시 성적은 지운다
-    else set({ conflict: { when: when(c.rev), plain, port, rev: c.rev }, status: '' });
+    // 이 기기에만 있던 성적과 계정의 성적이 다르면, 조용히 덮어쓰지 않고 묻는다
+    const gradeClash = !L.sample && GRADES.some(k => k in sec && (L[k] || []).length && J(L[k]) !== J(sec[k]));
+    if (sameAs(L, plain, sec)) { ls.set(SYNC_KEY, c.rev); set({ status: 'synced', at: Date.now() }) }
+    else if (!gradeClash && (L.sample || !localEdited || (ls.get(UID_KEY + '.prev') === uid && c.rev > num(REV_KEY)))) useCloud(plain, sec, c.rev, !!L.sample); // 처음 받을 때 이 기기가 예시 기록이면 예시 성적은 지운다
+    else set({ conflict: { when: when(c.rev), plain, sec, rev: c.rev }, status: '' });
     listen();
   }
 
@@ -136,9 +146,9 @@ async function start() {
       if (c.kdf && (!key || c.kdf.salt !== b64(salt))) {
         const was = state.locked;
         if (await loadKey(c.kdf.salt)) set({ locked: true });
-        else { key = null; cloud = c; return set({ needPass: 'unlock', passMode: '', locked: true, passErr: was ? '다른 기기에서 동기화 비밀번호를 바꿨어요. 새 비밀번호를 입력해 주세요.' : '다른 기기에서 포트폴리오 잠금을 켰어요. 동기화 비밀번호를 입력해 주세요.' }) }
+        else { key = null; cloud = c; return set({ needPass: 'unlock', passMode: '', locked: true, passErr: was ? '다른 기기에서 동기화 비밀번호를 바꿨어요. 새 비밀번호를 입력해 주세요.' : '다른 기기에서 포트폴리오와 성적 잠금을 켰어요. 동기화 비밀번호를 입력해 주세요.' }) }
       }
-      if (!c.kdf && key) { key = null; salt = null; ls.del(KEY_PREFIX + uid); set({ locked: false }); App().toast('다른 기기에서 포트폴리오 잠금을 껐어요.') }
+      if (!c.kdf && key) { key = null; salt = null; ls.del(KEY_PREFIX + uid); set({ locked: false }); App().toast('다른 기기에서 잠금을 껐어요. 성적은 이 기기에만 남아요.') }
       // 다른 기기에서 더 새로 저장했고, 이 기기에 아직 안 올린 변경이 없을 때만 받아 온다
       if (c.device !== device && c.rev > num(SYNC_KEY) && num(REV_KEY) <= num(SYNC_KEY)) {
         try { useCloud(JSON.parse(c.data), await portOf(c), c.rev) } catch (e) { console.error(e) }
@@ -197,7 +207,7 @@ async function start() {
     },
     async resolve(which) {
       const c = state.conflict; if (!c) return;
-      if (which === 'cloud') { useCloud(c.plain, c.port, c.rev); return }
+      if (which === 'cloud') { useCloud(c.plain, c.sec, c.rev); return }
       set({ conflict: null }); ls.set(REV_KEY, Date.now()); await write();
     },
     // 새 비밀번호 정하기: 처음 / 바꾸기 / 잊어서 다시 시작
@@ -209,13 +219,13 @@ async function start() {
         key = await deriveKey(pass, salt);
         await saveKey();
         if (mode === 'reset' && cloud?.data) {
-          // 일정 같은 공유 기록은 계정 것을 쓰고, 포트폴리오만 이 기기 것으로 다시 잠근다
-          const L = App().get(); useCloud(JSON.parse(cloud.data), L.port || [], cloud.rev);
+          // 일정 같은 공유 기록은 계정 것을 쓰고, 포트폴리오와 성적은 이 기기 것으로 다시 잠근다
+          const L = App().get(); useCloud(JSON.parse(cloud.data), { port: L.port || [], school: L.school || [], mock: L.mock || [] }, cloud.rev);
         }
         set({ needPass: '', passMode: '', busy: false, locked: true });
         ls.set(REV_KEY, Date.now());
         await write(); listen();
-        App().toast(mode === 'change' ? '동기화 비밀번호를 바꿨어요.' : '포트폴리오를 잠가서 계정에 저장했어요.');
+        App().toast(mode === 'change' ? '동기화 비밀번호를 바꿨어요.' : '포트폴리오와 성적을 잠가서 계정에 저장했어요.');
       } catch (e) { console.error(e); set({ busy: false, passErr: '비밀번호를 정하지 못했어요. 다시 해 주세요.' }) }
     },
     async unlock(pass) {
@@ -246,7 +256,7 @@ async function start() {
     async disableLock() {
       key = null; salt = null; ls.del(KEY_PREFIX + uid);
       set({ locked: false }); ls.set(REV_KEY, Date.now()); await write();
-      App().toast('포트폴리오 잠금을 껐어요.');
+      App().toast('잠금을 껐어요. 성적은 이제 이 기기에만 있어요.');
     },
   });
   set({ ready: true });
