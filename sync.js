@@ -1,9 +1,18 @@
 // 드림 온: Google 로그인과 계정 동기화 (Firebase Authentication + Cloud Firestore)
-// firebase-config.js 에 설정이 없으면 아무것도 하지 않는다. 앱은 이 기기 저장만으로 그대로 동작한다.
+//
+// 기록마다 저장되는 곳이 다르다.
+//   - 일정, 할 일, 타임테이블, 메모장 등: 계정(Firestore)에 그대로 저장
+//   - 포트폴리오(S.port): 동기화 비밀번호로 이 기기 안에서 암호화(AES-GCM)한 뒤 저장.
+//     Firebase 프로젝트 주인도 내용을 볼 수 없다. 비밀번호는 어디에도 저장하거나 보내지 않는다.
+//   - 성적(S.school, S.mock): 계정에 올리지 않는다. 이 기기와 백업 파일에만 있다.
+//
+// firebase-config.js 에 설정이 없으면 아무것도 하지 않는다.
 const cfg = window.DREAMON_FIREBASE;
 const V = '13.5.1';
-const DEV_KEY = 'dreamon.device', REV_KEY = 'dreamon.rev', SYNC_KEY = 'dreamon.synced', UID_KEY = 'dreamon.uid';
-const MAX = 900000; // Firestore 문서 한도(1MiB)보다 여유 있게
+const ITER = 600000;            // PBKDF2 반복 횟수
+const MAX = 900000;             // Firestore 문서 한도(1MiB)보다 여유 있게
+const LOCAL_ONLY = ['school', 'mock'];
+const DEV_KEY = 'dreamon.device', REV_KEY = 'dreamon.rev', SYNC_KEY = 'dreamon.synced', UID_KEY = 'dreamon.uid', KEY_PREFIX = 'dreamon.key.';
 
 const ls = {
   get: k => { try { return localStorage.getItem(k) } catch (e) { return null } },
@@ -14,9 +23,8 @@ const num = k => +(ls.get(k) || 0);
 const device = ls.get(DEV_KEY) || (() => { const d = Math.random().toString(36).slice(2, 10); ls.set(DEV_KEY, d); return d })();
 const App = () => window.DreamOn;
 
-const state = { ready: false, user: null, status: '', at: 0, err: '', busy: false, conflict: null };
-const ui = () => App()?.redraw?.();
-const set = o => { Object.assign(state, o); ui() };
+const state = { ready: false, user: null, status: '', at: 0, err: '', busy: false, conflict: null, needPass: '', passMode: '', passErr: '' };
+const set = o => { Object.assign(state, o); App()?.redraw?.() };
 
 const ERR = {
   'auth/unauthorized-domain': '이 주소는 아직 로그인이 허용되지 않았어요. Firebase 설정의 "승인된 도메인"에 이 주소를 추가해 주세요.',
@@ -27,9 +35,28 @@ const ERR = {
 };
 const msg = e => ERR[e?.code] || '문제가 생겼어요. 잠시 뒤에 다시 해 주세요.';
 
+// ---------- 암호화 ----------
+const te = new TextEncoder(), td = new TextDecoder();
+const b64 = u => { let s = ''; const a = new Uint8Array(u); for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode(...a.subarray(i, i + 0x8000)); return btoa(s) };
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function deriveKey(pass, salt) {
+  const base = await crypto.subtle.importKey('raw', te.encode(pass.normalize('NFC')), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: ITER }, base, { name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']);
+}
+async function seal(key, obj) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, te.encode(JSON.stringify(obj)));
+  return { iv: b64(iv), ct: b64(ct) };
+}
+async function open(key, box) {
+  const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(box.iv) }, key, unb64(box.ct));
+  return JSON.parse(td.decode(pt));
+}
+
+// ---------- 시작 ----------
 if (cfg && cfg.apiKey) {
-  window.DreamOnSync = { state, push: () => {}, login: () => {}, logout: () => {}, resolve: () => {} };
-  ui();
+  window.DreamOnSync = { state, push() {}, login() {}, logout() {}, resolve() {}, setPass() {}, unlock() {}, reset() {}, changePass() {}, cancelPass() {}, passErr() {} };
+  App()?.redraw?.();
   try { await start() } catch (e) { console.error(e); set({ ready: true, err: '로그인 기능을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.' }) }
 }
 
@@ -40,66 +67,95 @@ async function start() {
   const app = initializeApp(cfg);
   const auth = A.getAuth(app);
   const db = F.getFirestore(app);
-  let ref = null, unsub = null, timer = 0, writing = false, again = false;
+  let ref = null, uid = '', key = null, salt = null, cloud = null, unsub = null, timer = 0, writing = false, again = false;
 
-  const json = () => JSON.stringify(App().get());
   const when = ms => ms ? new Date(ms).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+  // 계정에 올라가는 부분(성적 빼고, 포트폴리오는 따로)
+  const shared = S => { const o = { ...S }; delete o.port; LOCAL_ONLY.forEach(k => delete o[k]); return o };
+  const sameAs = (S, plain, port) => JSON.stringify(shared(S)) === JSON.stringify(plain) && JSON.stringify(S.port) === JSON.stringify(port);
+
+  const saveKey = async () => ls.set(KEY_PREFIX + uid, JSON.stringify({ salt: b64(salt), k: b64(await crypto.subtle.exportKey('raw', key)) }));
+  async function loadKey(saltB64) {
+    try {
+      const o = JSON.parse(ls.get(KEY_PREFIX + uid) || 'null');
+      if (!o || o.salt !== saltB64) return false;
+      key = await crypto.subtle.importKey('raw', unb64(o.k), { name: 'AES-GCM' }, true, ['encrypt', 'decrypt']);
+      salt = unb64(o.salt); return true;
+    } catch (e) { return false }
+  }
 
   async function write() {
-    if (!ref || state.conflict) return;
+    if (!ref || !key || state.conflict || state.needPass) return;
     if (writing) { again = true; return }
-    const data = json();
-    if (data.length > MAX) return set({ status: 'error', err: '기록이 너무 많아 계정에 저장할 수 없어요. 설정 → 백업으로 파일을 받아 두세요.' });
     writing = true;
-    const rev = num(REV_KEY) || Date.now();
-    set({ status: navigator.onLine ? 'saving' : 'offline' });
     try {
-      await F.setDoc(ref, { data, rev, device, app: 'dream-on', format: 1, updatedAt: F.serverTimestamp() });
+      const S = App().get();
+      const plain = JSON.stringify(shared(S));
+      const port = await seal(key, S.port || []);
+      if (plain.length + port.ct.length > MAX) { writing = false; return set({ status: 'error', err: '기록이 너무 많아 계정에 저장할 수 없어요. 설정 → 백업으로 파일을 받아 두세요.' }) }
+      const rev = num(REV_KEY) || Date.now();
+      set({ status: navigator.onLine ? 'saving' : 'offline' });
+      await F.setDoc(ref, { app: 'dream-on', format: 2, data: plain, port, kdf: { salt: b64(salt), iter: ITER }, rev, device, updatedAt: F.serverTimestamp() });
       ls.set(SYNC_KEY, rev);
       set({ status: 'synced', at: Date.now(), err: '' });
     } catch (e) { console.error(e); set({ status: 'error', err: msg(e) }) }
     writing = false;
     if (again) { again = false; write() }
   }
-  const push = () => { if (!ref || state.conflict) return; clearTimeout(timer); set({ status: navigator.onLine ? 'saving' : 'offline' }); timer = setTimeout(write, 1200) };
+  const push = () => { if (!ref || !key || state.conflict || state.needPass) return; clearTimeout(timer); set({ status: navigator.onLine ? 'saving' : 'offline' }); timer = setTimeout(write, 1200) };
 
-  function useCloud(c) {
-    App().put(JSON.parse(c.data));
-    ls.set(REV_KEY, c.rev); ls.set(SYNC_KEY, c.rev);
+  // 계정 기록으로 바꾸되, 성적은 이 기기 것을 그대로 둔다
+  function useCloud(plain, port, rev, dropSampleGrades = false) {
+    const L = App().get();
+    const next = { ...plain, port };
+    LOCAL_ONLY.forEach(k => next[k] = dropSampleGrades ? [] : (L[k] || []));
+    App().put(next);
+    ls.set(REV_KEY, rev); ls.set(SYNC_KEY, rev);
     set({ conflict: null, status: 'synced', at: Date.now(), err: '' });
+  }
+
+  async function merge(c) {
+    const plain = JSON.parse(c.data), port = await open(key, c.port);
+    const L = App().get();
+    const localEdited = num(REV_KEY) > num(SYNC_KEY);
+    if (sameAs(L, plain, port)) { ls.set(SYNC_KEY, c.rev); set({ status: 'synced', at: Date.now() }) }
+    else if (L.sample || !localEdited || (ls.get(UID_KEY + '.prev') === uid && c.rev > num(REV_KEY))) useCloud(plain, port, c.rev, !!L.sample); // 처음 받을 때 이 기기가 예시 기록이면 예시 성적은 지운다
+    else set({ conflict: { when: when(c.rev), plain, port, rev: c.rev }, status: '' });
+    listen();
   }
 
   function listen() {
     unsub?.();
-    unsub = F.onSnapshot(ref, snap => {
-      if (!snap.exists() || snap.metadata.hasPendingWrites || state.conflict) return;
+    unsub = F.onSnapshot(ref, async snap => {
+      if (!snap.exists() || snap.metadata.hasPendingWrites || state.conflict || state.needPass || !key) return;
       const c = snap.data();
+      if (c.kdf?.salt !== b64(salt)) { key = null; ls.del(KEY_PREFIX + uid); cloud = c; return set({ needPass: 'unlock', passMode: '', passErr: '다른 기기에서 동기화 비밀번호를 바꿨어요. 새 비밀번호를 입력해 주세요.' }) }
       // 다른 기기에서 더 새로 저장했고, 이 기기에 아직 안 올린 변경이 없을 때만 받아 온다
-      if (c.device !== device && c.rev > num(SYNC_KEY) && num(REV_KEY) <= num(SYNC_KEY)) useCloud(c);
+      if (c.device !== device && c.rev > num(SYNC_KEY) && num(REV_KEY) <= num(SYNC_KEY)) {
+        try { useCloud(JSON.parse(c.data), await open(key, c.port), c.rev) } catch (e) { console.error(e) }
+      }
     }, e => { console.error(e); set({ status: 'error', err: msg(e) }) });
   }
 
   async function connect(user) {
-    ref = F.doc(db, 'users', user.uid);
-    set({ user: { name: user.displayName, email: user.email }, status: 'loading', err: '', busy: false });
-    const sameUser = ls.get(UID_KEY) === user.uid;
-    if (!sameUser) ls.set(SYNC_KEY, 0);
-    ls.set(UID_KEY, user.uid);
+    uid = user.uid; ref = F.doc(db, 'users', uid); key = null; salt = null;
+    set({ user: { name: user.displayName, email: user.email }, status: 'loading', err: '', busy: false, needPass: '', passMode: '', passErr: '', conflict: null });
+    ls.set(UID_KEY + '.prev', ls.get(UID_KEY) || '');
+    if (ls.get(UID_KEY) !== uid) ls.set(SYNC_KEY, 0);
+    ls.set(UID_KEY, uid);
     let snap;
     try { snap = await F.getDoc(ref) } catch (e) { console.error(e); return set({ status: 'error', err: msg(e) }) }
-    const local = App().get();
-    if (!snap.exists()) { await write(); listen(); return }          // 계정이 비어 있으면 이 기기 기록을 올린다
-    const c = snap.data();
-    const localEdited = num(REV_KEY) > num(SYNC_KEY);
-    if (c.data === json()) { ls.set(SYNC_KEY, c.rev); set({ status: 'synced', at: Date.now() }) }
-    else if (local.sample || !localEdited || (sameUser && c.rev > num(REV_KEY))) useCloud(c); // 예시 기록이거나 이 기기에서 바꾼 게 없으면 계정 기록을 쓴다
-    else set({ conflict: { when: when(c.rev), cloud: c }, status: '' });   // 둘 다 바뀌었으면 사용자에게 묻는다
-    listen();
+    cloud = snap.exists() ? snap.data() : null;
+    if (!cloud || !cloud.kdf) return set({ needPass: 'create', passMode: '', status: '' });     // 처음: 비밀번호 만들기
+    if (await loadKey(cloud.kdf.salt)) {
+      try { return await merge(cloud) } catch (e) { key = null; ls.del(KEY_PREFIX + uid) }      // 저장된 열쇠가 안 맞으면 다시 묻는다
+    }
+    set({ needPass: 'unlock', passMode: '', status: '' });
   }
 
   A.onAuthStateChanged(auth, user => {
     if (user) connect(user);
-    else { unsub?.(); unsub = null; ref = null; set({ user: null, status: '', conflict: null, busy: false }) }
+    else { unsub?.(); unsub = null; ref = null; key = null; cloud = null; set({ user: null, status: '', conflict: null, busy: false, needPass: '', passMode: '', passErr: '' }) }
   });
   A.getRedirectResult(auth).catch(e => set({ err: msg(e) }));
   addEventListener('online', () => { if (ref && state.status === 'offline') write() });
@@ -107,6 +163,7 @@ async function start() {
 
   Object.assign(window.DreamOnSync, {
     push,
+    passErr: m => set({ passErr: m }),
     async login() {
       if (state.busy) return;
       set({ busy: true, err: '' });
@@ -120,12 +177,50 @@ async function start() {
         set({ busy: false, err: e.code === 'auth/popup-closed-by-user' ? '' : msg(e) });
       }
     },
-    async logout() { clearTimeout(timer); if (state.status === 'saving') await write(); await A.signOut(auth); App().toast('로그아웃했어요. 이 기기의 기록은 남아 있어요.') },
-    async resolve(which) {
-      const c = state.conflict?.cloud; if (!c) return;
-      if (which === 'cloud') useCloud(c);
-      else { set({ conflict: null }); ls.set(REV_KEY, Date.now()); await write() }
+    async logout() {
+      clearTimeout(timer);
+      if (state.status === 'saving') await write();
+      ls.del(KEY_PREFIX + uid);
+      await A.signOut(auth);
+      App().toast('로그아웃했어요. 이 기기의 기록은 남아 있어요.');
     },
+    async resolve(which) {
+      const c = state.conflict; if (!c) return;
+      if (which === 'cloud') { useCloud(c.plain, c.port, c.rev); return }
+      set({ conflict: null }); ls.set(REV_KEY, Date.now()); await write();
+    },
+    // 새 비밀번호 정하기: 처음 / 바꾸기 / 잊어서 다시 시작
+    async setPass(pass) {
+      set({ busy: true, passErr: '' });
+      try {
+        const mode = state.passMode;
+        salt = crypto.getRandomValues(new Uint8Array(16));
+        key = await deriveKey(pass, salt);
+        await saveKey();
+        if (mode === 'reset' && cloud?.data) {
+          // 일정 같은 공유 기록은 계정 것을 쓰고, 포트폴리오만 이 기기 것으로 다시 잠근다
+          const L = App().get(); useCloud(JSON.parse(cloud.data), L.port || [], cloud.rev);
+        }
+        set({ needPass: '', passMode: '', busy: false });
+        ls.set(REV_KEY, Date.now());
+        await write(); listen();
+        App().toast(mode === 'change' ? '동기화 비밀번호를 바꿨어요.' : '포트폴리오를 잠가서 계정에 저장했어요.');
+      } catch (e) { console.error(e); set({ busy: false, passErr: '비밀번호를 정하지 못했어요. 다시 해 주세요.' }) }
+    },
+    async unlock(pass) {
+      if (!cloud?.kdf) return;
+      set({ busy: true, passErr: '' });
+      try {
+        const s = unb64(cloud.kdf.salt), k = await deriveKey(pass, s);
+        await open(k, cloud.port);                      // 비밀번호가 틀리면 여기서 실패한다
+        key = k; salt = s; await saveKey();
+        set({ needPass: '', busy: false });
+        await merge(cloud);
+      } catch (e) { set({ busy: false, passErr: '비밀번호가 맞지 않아요.' }) }
+    },
+    reset() { set({ needPass: 'create', passMode: 'reset', passErr: '' }) },
+    changePass() { set({ needPass: 'create', passMode: 'change', passErr: '' }) },
+    cancelPass() { if (key) set({ needPass: '', passMode: '', passErr: '' }) },
   });
   set({ ready: true });
 }
