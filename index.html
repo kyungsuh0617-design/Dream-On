@@ -775,7 +775,7 @@ function tutDraw(){const x=TUT[tutI],last=tutI===TUT.length-1,c=document.body.da
  <div class="tut-btns">${tutI?'<button class="do-btn is-outline" data-tut="prev">이전</button>':''}<button class="do-btn" data-tut="${last?'done':'next'}">${last?'시작하기':'다음'}</button></div></section>`;
  const f=$('#tutname')||$('#tut [data-tut="next"],#tut [data-tut="done"]');f?.focus({preventScroll:true})}
 function tutOpen(){tutI=0;tutOn=true;$('#tut').hidden=false;$('#main').inert=$('#nav').inert=true;tutDraw()}
-function tutClose(){tutName();tutOn=false;$('#tut').hidden=true;$('#tut').innerHTML='';$('#main').inert=$('#nav').inert=false;try{localStorage.setItem('dreamon.tut','1')}catch(e){}draw();$('#main').focus({preventScroll:true})}
+function tutClose(){tutName();tutOn=false;$('#tut').hidden=true;$('#tut').innerHTML='';$('#main').inert=$('#nav').inert=false;try{localStorage.setItem('dreamon.tut','1')}catch(e){}tutSeen=true;if(!S.tutDone){S.tutDone=1;save()}draw();$('#main').focus({preventScroll:true})}
 function splashRun(then){const sp=$('#splash'),rm=matchMedia('(prefers-reduced-motion: reduce)').matches;let done=false;
  const end=()=>{if(done)return;done=true;if(!tutSeen&&window.DreamOnSync){sp.onclick=null;startOpen();return}sp.classList.add('out');setTimeout(()=>{sp.hidden=true;sp.classList.remove('out')},rm?0:500);then()};
  sp.hidden=false;sp.onclick=end;setTimeout(end,rm?900:1900)}
@@ -789,8 +789,8 @@ function startDraw(){if(!startOn)return;const Y=window.DreamOnSync,a=Y?.state||{
  box.innerHTML=h;box.hidden=false;
  const t=(k&&$(`#startp [data-acct="${k}"],#startp [data-start="${k}"]`))||(!box.contains(document.activeElement)&&$('#startp input,#startp .acct-opt,#startp [data-start],#startp .do-btn'));t?.focus({preventScroll:true})}
 function startDone(){startOn=false;const sp=$('#splash'),rm=matchMedia('(prefers-reduced-motion: reduce)').matches;sp.classList.add('out');$('#main').inert=$('#nav').inert=false;
- setTimeout(()=>{sp.hidden=true;sp.classList.remove('out','start');sp.removeAttribute('role');sp.removeAttribute('aria-modal');sp.removeAttribute('aria-label');$('#startp').innerHTML='';$('#startp').hidden=true;if(!tutSeen)tutOpen()},rm?0:450)}
-let tutSeen=false;try{tutSeen=localStorage.getItem('dreamon.tut')==='1'}catch(e){}
+ setTimeout(()=>{sp.hidden=true;sp.classList.remove('out','start');sp.removeAttribute('role');sp.removeAttribute('aria-modal');sp.removeAttribute('aria-label');$('#startp').innerHTML='';$('#startp').hidden=true;if(!tutSeen&&!S.tutDone)tutOpen()},rm?0:450)}
+let tutSeen=!!S.tutDone;try{tutSeen=tutSeen||localStorage.getItem('dreamon.tut')==='1'}catch(e){}
 
 let bkPend=null;
 const gSynced=()=>{const a=window.DreamOnSync?.state;return !!(a&&a.user&&!a.needPass)},gLocked=()=>gSynced()&&!!window.DreamOnSync.state.lock?.grades;
@@ -833,7 +833,7 @@ function acctInner(){const Y=window.DreamOnSync;if(!Y)return '';const a=Y.state,
  else{const on=lk.port||lk.grades,offN=acctOff==='port'?'포트폴리오':'성적';body=`${who}<p class="acct-st" data-s="${a.status}" aria-live="polite">${esc(st)}</p>${ACCT_MAP(lk,1)}${acctOff?`<div class="bkask" role="alert"><b>${offN} 잠금을 끌까요?</b><p>끄면 ${jo(offN,'이','가')} 암호화 없이 저장돼서 앱을 만든 사람이 볼 수 있어요.</p><div class="two"><button class="do-btn is-danger" data-acct="offYes">잠금 끄기</button><button class="do-btn is-outline" data-acct="offNo">취소</button></div></div>`:''}<div class="${on?'two':'stack'}">${on?'<button class="do-btn is-outline" data-acct="newpass">비밀번호 바꾸기</button>':''}<button class="do-btn is-outline" data-acct="logout"${on?'':' style="width:100%"'}>로그아웃</button></div><p class="do-muted" style="margin:0;font-size:14px">로그아웃해도 이 기기의 기록은 남아 있어요.</p>`}
  return `<section class="do-card stack"><h2 class="card-title">계정</h2>${body}</section>`}
 window.DreamOn={get:()=>S,put:d=>{S=d;S.tt??={};S.memos??=[];S.port.forEach(p=>{p.yr??=1;p.tags??=[]});S.subs??=BASE.map(([k,n])=>({k,n,c:k}));addActs();syncSubs();try{localStorage.setItem('dreamon.data',JSON.stringify(S))}catch(e){}if(!tutOn)draw(1)},redraw:()=>{if(startOn){startDraw();return}const el=$('#acct');if(V.p!=='settings'||tutOn||!el)return;const a=document.activeElement,inside=el.contains(a),f=inside&&(a.dataset?.acct||a.id);el.innerHTML=acctInner();if(inside){const t=f&&(el.querySelector(`[data-acct="${f}"]`)||el.querySelector('#'+CSS.escape(f)));(t||el.querySelector('button,input'))?.focus({preventScroll:true})}},toast:m=>toast(m)};
-const H=window.claude?.hot,hot=()=>H?.snapshot?.(()=>({V,draft,G})),boot=d=>{const warm=!!d?.V;if(d?.V)V=d.V;if(d?.draft)draft=d.draft;if(d?.G)G=d.G;draw();sheet();hot();if(!warm)splashRun(()=>{if(!tutSeen)tutOpen()})};
+const H=window.claude?.hot,hot=()=>H?.snapshot?.(()=>({V,draft,G})),boot=d=>{const warm=!!d?.V;if(d?.V)V=d.V;if(d?.draft)draft=d.draft;if(d?.G)G=d.G;draw();sheet();hot();if(!warm)splashRun(()=>{if(!tutSeen&&!S.tutDone)tutOpen()})};
 H?.ready?H.ready(boot):boot(H?.data);document.addEventListener('click',()=>hot());
 }
 </script>
