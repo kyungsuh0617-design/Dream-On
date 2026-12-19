@@ -367,6 +367,24 @@ li.is-imp .item{font-weight:700}
 .acct-chk{display:flex;gap:12px;align-items:center;min-height:52px;padding:10px 14px;border-radius:var(--radius-md);background:var(--surface-glass);box-shadow:inset 0 0 0 1px var(--line);cursor:pointer;font-size:14px;color:var(--ink-muted)}
 .acct-chk:has(input:checked){box-shadow:inset 0 0 0 2px var(--primary)}
 .acct-chk input{width:22px;height:22px;accent-color:var(--primary);flex:none}.acct-chk b{display:block;font-size:16px;color:var(--ink)}
+
+@media (min-width:700px){.do-app{max-width:none}main{padding-left:40px;padding-right:40px}.veil{align-items:center;justify-content:center}.veil .sheet{max-width:600px;border-radius:var(--radius-xl)}}
+@media (min-width:900px) and (orientation:landscape){
+.do-app{flex-direction:row}
+.do-nav{order:-1;width:92px;flex:none;display:flex;flex-direction:column;justify-content:center;gap:14px;border-width:0 1px 0 0;padding:max(24px,env(safe-area-inset-top)) 8px max(24px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));box-shadow:inset -1px 0 0 var(--glass-rim),8px 0 24px -12px rgba(10,20,60,.25)}
+.do-nav button{width:100%}.do-nav .do-add{width:56px;height:56px;align-self:center;margin:6px 0}
+main{padding:36px max(36px,calc((100% - 1040px)/2)) 40px}
+.pad2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;align-items:start}
+.pad2.wide2{grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr)}
+.pad2>div>*{margin-top:0!important;margin-bottom:16px!important}
+.pad2>div>section+section{margin-top:0!important}
+.p-home .padR .do-tiles{margin-top:58px!important}
+.p-home .padL .hero{min-height:0;padding-bottom:20px}
+.p-home .padL .do-action{margin-top:24px!important}
+.pport .padR header.top>.do-iconbtn{display:none}
+.selrow{background:var(--soft);border-radius:12px;box-shadow:-8px 0 0 var(--soft),8px 0 0 var(--soft)}
+.p-miles .padL{position:sticky;top:0}
+}
 </style></head>
 <body data-theme="day">
 <script>try{const t=localStorage.getItem('dreamon.theme');if(['day','night'].includes(t))document.body.dataset.theme=t}catch(e){}</script>
@@ -627,8 +645,25 @@ settings(){const c=document.body.dataset.theme;return top_('Settings','설정')+
  ${bkPend?`<div class="bkask" role="alert"><b>${esc(bkPend.file)}</b><span>${bkPend.when?esc(bkPend.when)+'에 만든 백업 · ':''}할 일 ${bkPend.n.todos}개 · 포트폴리오 ${bkPend.n.port}개 · 성적 ${bkPend.n.grades}개</span><p>불러오면 지금 기록이 이 파일 내용으로 <b>바뀌어요</b>. 지금 기록이 필요하면 먼저 내보내 두세요.</p><div class="two"><button class="do-btn is-danger" data-bk-apply>이 파일로 바꾸기</button><button class="do-btn is-outline" data-bk-cancel>취소</button></div></div>`:''}</section>
  <section class="do-card stack"><h2 class="card-title">도움말</h2><p class="do-muted" style="margin:6px 0 0">처음 열었을 때 본 앱 소개를 다시 볼 수 있어요.</p><button class="do-btn is-outline" data-tut-open>튜토리얼 다시 보기</button></section>
  <section class="do-card stack"><h2 class="card-title">기록</h2><p class="do-muted" style="margin:6px 0 0">${S.sample?'지금 보이는 일정, 시간, 성적, 메모는 모두 예시예요. ':''}기록은 지금 쓰는 브라우저에만 저장돼요. 위의 백업으로 따로 보관해 두세요.</p><button class="do-btn is-danger" data-clear>${S.sample?'예시 기록 비우기':'모든 기록 지우기'}</button></section>`}};
-function nav(){$('#nav').innerHTML=[['home','home','홈'],['daily','planner','데일리'],0,['universe','folder','포트폴리오'],['settings','settings','설정']].map(x=>x?`<button data-go="${x[0]}" ${V.p===x[0]?'aria-current="page"':''}>${ic(x[1])}${x[2]}</button>`:`<button class="do-add" data-add="todo" aria-label="추가">${ic('plus')}</button>`).join('')}
-function draw(keep){const m=$('#main'),y=m.scrollTop;m.innerHTML=P[V.p]();chart();m.scrollTop=keep?y:0;nav()}
+function nav(){$('#nav').innerHTML=[['home','home','홈'],['daily','planner','데일리'],0,['universe','folder','포트폴리오'],['settings','settings','설정']].map(x=>x?`<button data-go="${x[0]}" ${(V.p==='pdetail'?'universe':V.p)===x[0]?'aria-current="page"':''}>${ic(x[1])}${x[2]}</button>`:`<button class="do-add" data-add="todo" aria-label="추가">${ic('plus')}</button>`).join('')}
+const WIDE=matchMedia('(min-width: 900px) and (orientation: landscape)');WIDE.addEventListener?.('change',()=>{if(!tutOn)draw(1)});
+// 아이패드·노트북 가로 화면: 화면마다 왼쪽·오른쪽 두 칸으로 나눈다
+function padHTML(){const p=V.p;
+ if(p==='universe'||p==='pdetail'){const sel=p==='pdetail'&&S.port.some(x=>x.id===V.pid);
+  const R=sel?P.pdetail():`<header class="top"><div><h1 class="screen-title">노트</h1><p>Note</p></div></header><section class="do-card"><p class="do-muted" style="margin:0">왼쪽 목록에서 기록을 고르면 여기에 노트가 열려요.</p></section>`;
+  return `<div class="pad2 pport"><div class="padL">${P.universe()}</div><div class="padR">${R}</div></div>`}
+ const t=document.createElement('div');t.innerHTML=P[p]();const k=[...t.children],H=[],T=[],L=[],Rt=[];let r=false,wide2=false;
+ const right={home:c=>c.matches('.do-tiles'),daily:c=>r||(r=!!c.querySelector('#ttbody')),journey:c=>r||(r=c.matches('section')&&L.some(x=>x.matches('section'))),miles:c=>r||(r=c.matches('section')&&L.some(x=>x.matches('section'))),settings:c=>r||(r=c.id==='acct'||!!c.querySelector('#acct')||c.id==='bk')}[p];
+ if(!right)return t.innerHTML;
+ k.forEach(c=>{if(c.matches('header.top'))H.push(c);else if(p==='miles'&&c.matches('.g-local,.do-seg'))T.push(c);else(right(c)?Rt:L).push(c)});
+ if(p==='miles'||p==='journey')wide2=true;
+ let lx='',rx='';
+ if(p==='home'){const tk=rel(0),td=S.todos.filter(x=>x.d===tk&&!imp(x)),D=S.todos.filter(x=>imp(x)&&!x.done&&left(x.d)>=0&&left(x.d)<=14).sort(byD).slice(0,5);
+  lx=`<section class="do-card"><div class="do-row-head"><h2 class="card-title">오늘 할 일</h2><button class="do-iconbtn" data-go="daily" aria-label="데일리 플래너로 가기" style="margin-left:auto">${ic('arrow')}</button></div>${list(td,todo,'오늘 할 일이 없어요.')}</section>`;
+  rx=`<section class="do-card"><div class="do-row-head"><h2 class="card-title">다가오는 마감</h2><span class="do-muted" style="margin-left:auto">2주 안</span></div>${list(D,todo,'2주 안에 마감인 일이 없어요.')}</section>`}
+ const o=a=>a.map(c=>c.outerHTML).join('');
+ return o(H)+o(T)+`<div class="pad2${wide2?' wide2':''} p-${p}"><div class="padL">${o(L)}${lx}</div><div class="padR">${o(Rt)}${rx}</div></div>`}
+function draw(keep){const m=$('#main'),y=m.scrollTop,w=WIDE.matches;m.innerHTML=w?padHTML():P[V.p]();if(w&&V.p==='pdetail'){const r=$(`.padL [data-popen="${CSS.escape(V.pid||'')}"]`);if(r){r.classList.add('selrow');r.setAttribute('aria-current','true')}}chart();m.scrollTop=keep?y:0;nav()}
 const go=p=>{if(p==='stats')p='week';if(p==='star')p='journey';if(p!=='week')V.wk=0;V.rankShow=false;if(p==='saved'){p='universe';V.tab.u='saved'}V.p=P[p]?p:'home';draw();$('#main').focus({preventScroll:true})};
 const MC=['진로','동아리','기타'];
 const KIND={todo:'할 일',memo:'메모',report:'탐구',idea:'아이디어',book:'책',school:'내신',mock:'모의고사'};
