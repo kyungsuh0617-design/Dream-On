@@ -378,7 +378,7 @@ main{padding:36px max(36px,calc((100% - 1040px)/2)) 40px}
 .pad2.wide2{grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr)}
 .pad2>div>*{margin-top:0!important;margin-bottom:16px!important}
 .pad2>div>section+section{margin-top:0!important}
-.p-home .padR .do-tiles{margin-top:58px!important}
+.p-home .padR>section:first-child{margin-top:58px!important}.p-home .padL .do-tiles{margin-top:4px!important}
 .p-home .padL .hero{min-height:0;padding-bottom:20px}
 .p-home .padL .do-action{margin-top:24px!important}
 .pport .padR header.top>.do-iconbtn{display:none}
@@ -653,7 +653,7 @@ function padHTML(){const p=V.p;
   const R=sel?P.pdetail():`<header class="top"><div><h1 class="screen-title">노트</h1><p>Note</p></div></header><section class="do-card"><p class="do-muted" style="margin:0">왼쪽 목록에서 기록을 고르면 여기에 노트가 열려요.</p></section>`;
   return `<div class="pad2 pport"><div class="padL">${P.universe()}</div><div class="padR">${R}</div></div>`}
  const t=document.createElement('div');t.innerHTML=P[p]();const k=[...t.children],H=[],T=[],L=[],Rt=[];let r=false,wide2=false;
- const right={home:c=>c.matches('.do-tiles'),daily:c=>r||(r=!!c.querySelector('#ttbody')),journey:c=>r||(r=c.matches('section')&&L.some(x=>x.matches('section'))),miles:c=>r||(r=c.matches('section')&&L.some(x=>x.matches('section'))),settings:c=>r||(r=c.id==='acct'||!!c.querySelector('#acct')||c.id==='bk')}[p];
+ const right={home:c=>false,daily:c=>r||(r=!!c.querySelector('#ttbody')),journey:c=>r||(r=c.matches('section')&&L.some(x=>x.matches('section'))),miles:c=>r||(r=c.matches('section')&&L.some(x=>x.matches('section'))),settings:c=>r||(r=c.id==='acct'||!!c.querySelector('#acct')||c.id==='bk')}[p];
  if(!right)return t.innerHTML;
  k.forEach(c=>{if(c.matches('header.top'))H.push(c);else if(p==='miles'&&c.matches('.g-local,.do-seg'))T.push(c);else(right(c)?Rt:L).push(c)});
  if(p==='miles'||p==='journey')wide2=true;
@@ -662,7 +662,7 @@ function padHTML(){const p=V.p;
   lx=`<section class="do-card"><div class="do-row-head"><h2 class="card-title">오늘 할 일</h2><button class="do-iconbtn" data-go="daily" aria-label="데일리 플래너로 가기" style="margin-left:auto">${ic('arrow')}</button></div>${list(td,todo,'오늘 할 일이 없어요.')}</section>`;
   rx=`<section class="do-card"><div class="do-row-head"><h2 class="card-title">다가오는 마감</h2><span class="do-muted" style="margin-left:auto">2주 안</span></div>${list(D,todo,'2주 안에 마감인 일이 없어요.')}</section>`}
  const o=a=>a.map(c=>c.outerHTML).join('');
- return o(H)+o(T)+`<div class="pad2${wide2?' wide2':''} p-${p}"><div class="padL">${o(L)}${lx}</div><div class="padR">${o(Rt)}${rx}</div></div>`}
+ return o(H)+o(T)+(p==='home'?`<div class="pad2 p-home"><div class="padL">${o(L)}</div><div class="padR">${lx}${rx}</div></div>`:`<div class="pad2${wide2?' wide2':''} p-${p}"><div class="padL">${o(L)}${lx}</div><div class="padR">${o(Rt)}${rx}</div></div>`)}
 function draw(keep){const m=$('#main'),y=m.scrollTop,w=WIDE.matches;m.innerHTML=w?padHTML():P[V.p]();if(w&&V.p==='pdetail'){const r=$(`.padL [data-popen="${CSS.escape(V.pid||'')}"]`);if(r){r.classList.add('selrow');r.setAttribute('aria-current','true')}}chart();m.scrollTop=keep?y:0;nav()}
 const go=p=>{if(p==='stats')p='week';if(p==='star')p='journey';if(p!=='week')V.wk=0;V.rankShow=false;if(p==='saved'){p='universe';V.tab.u='saved'}V.p=P[p]?p:'home';draw();$('#main').focus({preventScroll:true})};
 const MC=['진로','동아리','기타'];
