@@ -662,7 +662,7 @@ function padHTML(){const p=V.p;
   const R=sel?P.pdetail():`<header class="top"><div><h1 class="screen-title">노트</h1><p>Note</p></div></header><section class="do-card"><p class="do-muted" style="margin:0">왼쪽 목록에서 기록을 고르면 여기에 노트가 열려요.</p></section>`;
   return `<div class="pad2 pport"><div class="padL">${P.universe()}</div><div class="padR">${R}</div></div>`}
  const t=document.createElement('div');t.innerHTML=P[p]();const k=[...t.children],H=[],T=[],L=[],Rt=[];let r=false,wide2=false;
- const right={home:c=>c.matches('.hd'),daily:c=>r||(r=!!c.querySelector('#ttbody')),journey:c=>r||(r=c.matches('section')&&L.some(x=>x.matches('section'))),miles:c=>r||(r=c.matches('section')&&L.some(x=>x.matches('section'))),settings:c=>r||(r=c.id==='acct'||!!c.querySelector('#acct')||c.id==='bk')}[p];
+ const right={home:c=>c.matches('.hd'),daily:c=>!c.querySelector('[data-run]')&&(r||(r=!!c.querySelector('#ttbody'))),journey:c=>r||(r=c.matches('section')&&L.some(x=>x.matches('section'))),miles:c=>r||(r=c.matches('section')&&L.some(x=>x.matches('section'))),settings:c=>r||(r=c.id==='acct'||!!c.querySelector('#acct')||c.id==='bk')}[p];
  if(!right)return t.innerHTML;
  k.forEach(c=>{if(c.matches('header.top'))H.push(c);else if(p==='miles'&&c.matches('.g-local,.do-seg'))T.push(c);else(right(c)?Rt:L).push(c)});
  if(p==='miles'||p==='journey')wide2=true;
