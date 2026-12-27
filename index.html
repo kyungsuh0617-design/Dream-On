@@ -619,7 +619,7 @@ const moL=(y,m)=>y===3&&m===11?'수능':m+'월';
 const nz=v=>v!==null&&v!==undefined&&v!=='';
 const fx=(v,d)=>Number.isInteger(v)?String(v):(+v.toFixed(d)).toString();
 const PART={mid:'중간고사',fin:'기말고사',sem:'학기 성적'};
-let G={sch:'raw',sel:{school:['avg','korean','english','math'],mock:['avg','korean','english','math']},col:{}};
+let G={sch:'raw',mk:'g',sel:{school:['avg','korean','english','math'],mock:['avg','korean','english','math']},col:{}};
 const wavg=(y,s,f)=>{let a=0,w=0;S.school.forEach(r=>{if(r.yr===y&&r.sem===s&&nz(r[f])){const k=r.cr||1;a+=r[f]*k;w+=k}});return w?a/w:null};
 function model(){
  const t=V.tab.m||'school';
@@ -631,29 +631,31 @@ function model(){
   return{t,cols,val,rec,inv:m==='g',subs:GSUB().filter(k=>S.school.some(r=>r.s===k)),range:m==='g'?[1,5]:null,unit:m==='g'?'등급':'원점수'}}
  const ks=[...new Set(S.mock.map(r=>r.yr*100+r.mo))].sort((a,b)=>a-b),cols=ks.map(k=>{const y=Math.floor(k/100),mo=k%100;return{key:y+'-'+mo,y,mo,label:moL(y,mo),yr:y,pts:[{x:.5,f:'g'}]}});
  const rec=(c,sb)=>S.mock.find(r=>r.yr===c.y&&r.mo===c.mo&&r.s===sb);
+ if(G.mk==='raw'){const val=(sb,c)=>{if(sb==='avg'){const a=S.mock.filter(r=>r.yr===c.y&&r.mo===c.mo&&!HALF.has(r.s)&&nz(r.raw));return a.length?a.reduce((x,r)=>x+r.raw,0)/a.length:null}const r=rec(c,sb);return r&&nz(r.raw)?r.raw:null};
+  return{t,cols,val,rec,inv:false,mraw:true,subs:MOCKSUB.filter(k=>S.mock.some(r=>r.s===k&&nz(r.raw))),range:null,unit:'원점수'}}
  const val=(sb,c)=>{if(sb==='avg'){const a=S.mock.filter(r=>r.yr===c.y&&r.mo===c.mo&&r.s!=='history'&&nz(r.g));return a.length?a.reduce((x,r)=>x+r.g,0)/a.length:null}const r=rec(c,sb);return r&&nz(r.g)?r.g:null};
  return{t,cols,val,rec,inv:true,subs:MOCKSUB.filter(k=>S.mock.some(r=>r.s===k)),range:[1,9],unit:'등급'}}
 const colHas=(M,c)=>c.pts.some(p=>M.val('avg',c,p)!==null);
 function curCol(M){let k=G.col[M.t+G.sch];if(!M.cols.some(c=>c.key===k)){const h=M.cols.filter(c=>colHas(M,c));k=(h[h.length-1]||M.cols[0]||{}).key}return M.cols.find(c=>c.key===k)}
 const chg=(prev,cur,pts)=>{if(!nz(prev)||!nz(cur))return'';const d=+(pts?cur-prev:prev-cur).toFixed(pts?1:2),u=pts?'점':'등급';return d>0?`<span class="chg up" aria-label="${fx(d,2)}${u} 올랐어요">▲${fx(d,2)}</span>`:d<0?`<span class="chg dn" aria-label="${fx(-d,2)}${u} 내려갔어요">▼${fx(-d,2)}</span>`:'<span class="chg eq" aria-label="변화 없음">−</span>'};
-function gradePage(){const M=model(),sch=M.t==='school',raw=sch&&(G.sch==='raw'||G.sch==='pct'),pct=sch&&G.sch==='pct';
+function gradePage(){const M=model(),sch=M.t==='school',mraw=!!M.mraw,raw=(sch&&(G.sch==='raw'||G.sch==='pct'))||mraw,pct=sch&&G.sch==='pct';
  if(!M.cols.length)return `<section class="do-card"><h2 class="card-title">모의고사 추이</h2><p class="empty">모의고사 성적을 넣으면 시험마다 과목별 등급 변화가 그려져요.</p>${add('mock','모의고사 성적 추가')}</section>`;
  const c=curCol(M),ci=M.cols.indexOf(c),sel=G.sel[M.t],p0=c.pts[0];
  const prevC=M.cols.slice(0,ci).reverse().find(x=>colHas(M,x));
  const avg=M.val('avg',c,p0),prevAvg=prevC?M.val('avg',prevC,prevC.pts[0]):null;
  const cr=sch?S.school.filter(r=>r.yr===c.y&&r.sem===c.s&&nz(r.cr)).reduce((a,r)=>a+r.cr,0):0;
  const name=sch?`${c.y}학년 ${c.s}학기${raw?' '+PART[c.f]:' 성적'}`:`고${c.y} ${c.label}${c.label==='수능'?'':' 모의고사'}`;
- const f=raw?c.f:'g',rows=(sch?GSUB():MOCKSUB).map(k=>[k,M.rec(c,k)]).filter(x=>x[1]&&(sch?nz(x[1][f])||(!raw&&nz(x[1].cr)):true));
+ const f=mraw?'raw':raw?c.f:'g',rows=(sch?GSUB():MOCKSUB).map(k=>[k,M.rec(c,k)]).filter(x=>x[1]&&(sch?nz(x[1][f])||(!raw&&nz(x[1].cr)):mraw?nz(x[1].raw):true));
  const prevV=k=>{const x=M.cols.slice(0,ci).reverse().map(cc=>M.rec(cc,k)).find(r=>r&&nz(r[f]));return x?.[f]};
  const rf=raw?c.f:'sem',rk=r=>sch&&V.rankShow&&nz(r[rf+'R'])?`<span class="rank">석차 ${r[rf+'R']}${nz(r[rf+'N'])?'/'+r[rf+'N']+' · 상위 '+fx(r[rf+'R']/r[rf+'N']*100,1)+'%':''}</span>`:'';
- const cap=r=>raw?(nz(r.cr)?r.cr+'학점':''):sch?[nz(r.cr)&&r.cr+'학점',nz(r.mid)&&'중간 '+r.mid,nz(r.fin)&&'기말 '+r.fin].filter(Boolean).join(' · '):nz(r.raw)?`원점수 ${r.raw}/${HALF.has(r.s)?50:100}`:'';
- const badge=r=>raw?`<span class="do-badge">${r[f]}점</span>`:nz(r.g)?`<span class="do-badge ${r.g===1?'is-accent':''}">${r.g}등급</span>`:'';
- const lab=raw?'학점 가중 평균 원점수':sch?'학점 가중 평균 등급':'평균 등급(한국사 제외)';
- const editKey=sch?`${c.y}-${c.s}-${raw?c.f:'sem'}`:c.key;
- return `<section class="do-card"><div class="ghead"><h2 class="card-title">${sch?'내신 추이':'모의고사 추이'}</h2>${sch?`<div class="do-seg" role="tablist" aria-label="그래프 기준">${[['raw','시험별'],['g','학기별'],['pct','백분위']].map(x=>`<button role="tab" aria-selected="${G.sch===x[0]}" data-gm="${x[0]}">${x[1]}${x[0]==='pct'&&!V.rankShow?ic('lock'):''}</button>`).join('')}</div>`:''}</div>
+const cap=r=>mraw?(nz(r.g)?r.g+'등급':''):raw?(nz(r.cr)?r.cr+'학점':''):sch?[nz(r.cr)&&r.cr+'학점',nz(r.mid)&&'중간 '+r.mid,nz(r.fin)&&'기말 '+r.fin].filter(Boolean).join(' · '):nz(r.raw)?`원점수 ${r.raw}/${HALF.has(r.s)?50:100}`:'';
+ const badge=r=>mraw?`<span class="do-badge">${r.raw}<small>/${HALF.has(r.s)?50:100}</small></span>`:raw?`<span class="do-badge">${r[f]}점</span>`:nz(r.g)?`<span class="do-badge ${r.g===1?'is-accent':''}">${r.g}등급</span>`:'';
+ const lab=mraw?'국어·영어·수학 평균 원점수':raw?'학점 가중 평균 원점수':sch?'학점 가중 평균 등급':'평균 등급(한국사 제외)';
+ const editKey=sch?`${c.y}-${c.s}-${raw?c.f:'sem'}`:c.key;const mkSeg=sch?'':`<div class="do-seg" role="tablist" aria-label="그래프 기준">${[['g','등급'],['raw','원점수']].map(x=>`<button role="tab" aria-selected="${(G.mk||'g')===x[0]}" data-gmk="${x[0]}">${x[1]}</button>`).join('')}</div>`;
+ return `<section class="do-card"><div class="ghead"><h2 class="card-title">${sch?'내신 추이':'모의고사 추이'}</h2>${mkSeg}${sch?`<div class="do-seg" role="tablist" aria-label="그래프 기준">${[['raw','시험별'],['g','학기별'],['pct','백분위']].map(x=>`<button role="tab" aria-selected="${G.sch===x[0]}" data-gm="${x[0]}">${x[1]}${x[0]==='pct'&&!V.rankShow?ic('lock'):''}</button>`).join('')}</div>`:''}</div>
  <div class="chips row" role="group" aria-label="그래프에 보일 과목">${[['avg',`<span class="do-subject" style="--dot:var(--ink)">평균</span>`],...M.subs.map(k=>[k,sub(k)])].map(x=>`<button data-gsub="${x[0]}" aria-pressed="${sel.includes(x[0])}">${x[1]}</button>`).join('')}</div>
  <div class="gchart${pct&&!V.rankShow?' is-locked':''}"><div class="gy" id="gy" aria-hidden="true"></div><div id="gscroll"${pct&&!V.rankShow?' aria-hidden="true" inert':''}></div>${pct&&!V.rankShow?'<div class="glock"><p>백분위는 가려 두었어요</p><button class="do-btn" data-rkshow>백분위 보기</button></div>':''}</div>
- <p class="note">${pct?(M.cols.some(c=>colHas(M,c))?'과목별 석차를 상위 %(백분위)로 그려요. 세로축 숫자는 상위 %이고, 위로 갈수록 잘한 거예요. 점선은 5등급제 등급 경계(1등급 10%, 2등급 34%)예요.':'아직 넣은 석차가 없어요. 아래 "이 기록 수정하기"에서 시험마다 등수와 인원을 넣으면 그려져요.'):raw?'중간·기말고사 원점수예요. 학기 등급은 학기별에서 봐요.':sch?'학기말에 나오는 과목별 등급이에요. 1등급이 위쪽이에요.':'1등급이 위쪽이에요.'}</p></section>
+ <p class="note">${pct?(M.cols.some(c=>colHas(M,c))?'과목별 석차를 상위 %(백분위)로 그려요. 세로축 숫자는 상위 %이고, 위로 갈수록 잘한 거예요. 점선은 5등급제 등급 경계(1등급 10%, 2등급 34%)예요.':'아직 넣은 석차가 없어요. 아래 "이 기록 수정하기"에서 시험마다 등수와 인원을 넣으면 그려져요.'):mraw?'시험별 원점수예요. 한국사·사회·과학은 50점 만점이라 낮게 그려져요. 평균은 100점 만점인 국어·영어·수학만 내요.':raw?'중간·기말고사 원점수예요. 학기 등급은 학기별에서 봐요.':sch?'학기말에 나오는 과목별 등급이에요. 1등급이 위쪽이에요.':'1등급이 위쪽이에요.'}</p></section>
  <section class="do-card"><div class="do-row-head"><h2 class="card-title">${name}</h2>${sch?`<button class="rkshow" data-rkshow aria-pressed="${!!V.rankShow}">${V.rankShow?'석차 숨기기':'석차 보기'}</button>`:''}</div>
  ${sch&&V.rankShow&&!rows.some(([k,r])=>nz(r[rf+'R']))?'<p class="note" style="margin-top:6px">이 기간에 넣은 석차가 없어요. 아래 수정하기에서 넣을 수 있어요.</p>':''}
  ${nz(avg)?`<div class="gsum"><span class="big">${fx(avg,raw?1:2)}</span><span class="do-muted">${lab}${!raw&&cr?' · '+cr+'학점':''}</span>${chg(prevAvg,avg,raw)}</div>`:''}
@@ -1017,6 +1019,7 @@ document.addEventListener('click',e=>{
  else if(d.ttmode){V.ttmode=d.ttmode;V.ttA=null;draw(1);$(`[data-ttmode="${d.ttmode}"]`).focus()}
  else if(d.dstep){const n=+d.dstep;V.dsel=n?key(new Date(toD(V.dsel||rel(0)).getTime()+n*864e5)):rel(0);draw(1);($(`[data-dstep="${d.dstep}"]`)||$('[data-dstep="1"]')).focus()}
  else if(d.gm){G.sch=d.gm;draw(1);$(`[data-gm="${d.gm}"]`).focus()}
+ else if(d.gmk){G.mk=d.gmk;draw(1);$(`[data-gmk="${d.gmk}"]`).focus()}
  else if(d.gsub){const a=G.sel[V.tab.m||'school'],i=a.indexOf(d.gsub);if(i>=0){if(a.length>1)a.splice(i,1)}else a.push(d.gsub);draw(1);$(`[data-gsub="${d.gsub}"]`).focus()}
  else if(d.gcol){G.col[(V.tab.m||'school')+G.sch]=d.gcol;draw(1);$(`[data-gcol="${d.gcol}"]`)?.focus()}
  else if('gdel'in d){const x=draft,sch=x.k==='school',k=sch?'school':'mock',old=JSON.parse(JSON.stringify(S[k]));if(sch){const F=SF[x.part].map(f=>f[0]);S.school.forEach(r=>{if(r.yr===+x.yr&&r.sem===+x.sem)F.forEach(f=>r[f]=null)});S.school=S.school.filter(r=>ALLF.some(f=>nz(r[f])))}else S.mock=S.mock.filter(r=>!(r.yr===+x.yr&&r.mo===+x.mo));save();close_();draw(1);toast('기록을 삭제했어요.',()=>{S[k]=old})}
