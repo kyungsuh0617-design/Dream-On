@@ -481,7 +481,7 @@ const grades=()=>{const sc=[],mk=[];
  [['korean',4,89],['english',4,94],['math',4,80],['social',3,91],['science',3,79],['history',3,90],['french',2,93]].forEach(a=>sc.push({id:uid(),yr:1,sem:2,s:a[0],cr:a[1],mid:a[2],fin:null,g:null}));
  const M={korean:[[82,3],[85,2],[88,2],[90,2]],math:[[72,4],[76,3],[80,3],[84,3]],english:[[88,2],[91,1],[90,1],[95,1]],history:[[40,3],[42,2],[44,2],[46,1]],social:[[38,3],[41,2],[40,3],[44,2]],science:[[35,4],[37,3],[40,3],[42,2]]};
  Object.entries(M).forEach(([k,v])=>v.forEach((x,i)=>mk.push({id:uid(),yr:1,mo:[3,6,9,10][i],s:k,raw:x[0],g:x[1]})));return{school:sc,mock:mk}};
-const seedTT=()=>{const o={},f=(k,a,b,s)=>{const m=o[k]??={};for(let i=a;i<b;i++)m[i]=s};f(rel(0),18,23,'korean');f(rel(0),84,88,'english');f(rel(-1),54,63,'math');f(rel(-1),72,78,'science');f(rel(-1),90,96,'math');return o};
+const seedTT=()=>{const o={},f=(k,a,b,s)=>{const m=o[k]??={};for(let i=a;i<b;i++)m[i]=s};[[6,[['korean',60],['math',75]]],[5,[['english',90]]],[4,[['math',80],['social',60]]],[3,[['history',50],['korean',45]]],[2,[['english',70],['french',40],['math',60]]]].forEach(([d,l])=>{let i=78;l.forEach(([s,mn])=>{const n=Math.ceil(mn/10);f(rel(-d),i,i+n,s);i+=n+2})});f(rel(0),18,23,'korean');f(rel(0),84,88,'english');f(rel(-1),54,63,'math');f(rel(-1),72,78,'science');f(rel(-1),90,96,'math');return o};
 const seed=()=>({v:2,tt:seedTT(),name:'Dreamer',
  todos:[['국어 개념 정리','korean',0,1],['영어 에세이 제출','english',1,0],['고전시가 학습지','korean',2,0],['프랑스어 말하기 수행','french',3,0],['신문기사 정리','social',4,0],['수학 독서록 제출','math',6,0],['한국사 연표 암기','history',-1,1]].map((a,i)=>({id:uid(),t:a[0],s:a[1],d:rel(a[2]),done:!!a[3],ty:['task','perf','hw','perf','hw','perf','task'][i]})),
  days:[['2학기 기말고사',12],['탐구 보고서 최종 제출',20]].map(a=>({id:uid(),t:a[0],d:rel(a[1])})),
@@ -493,7 +493,7 @@ let S;try{S=JSON.parse(localStorage.getItem('dreamon.data'))}catch(e){}
 if(S&&S.v===1){const g=grades();S.v=2;S.school=S.sample?g.school:[];S.mock=S.sample?g.mock:[];
  if(!S.sample)(S.marks||[]).forEach(m=>{const g=+m.g;if(m.k==='school'){if(g>=1&&g<=5)S.school.push({id:uid(),yr:1,sem:2,s:m.s,cr:null,mid:null,fin:null,g})}else S.mock.push({id:uid(),yr:1,mo:+((String(m.e).match(/(\d+)월/)||[])[1])||10,s:m.s,raw:null,g})});delete S.marks;try{localStorage.setItem("dreamon.data",JSON.stringify(S))}catch(e){}}
 if(!S||S.v!==2)S=seed();
-S.tt??=(S.sample?seedTT():{});
+S.tt??=(S.sample?seedTT():{});if(S.sample&&!S.ttv2){S.tt=seedTT();S.ttv2=1}
 S.port.forEach(p=>{p.yr??=1;p.tags??=[]});
 {const sm={'영어 에세이 제출':'perf','고전시가 학습지':'hw','프랑스어 말하기 수행':'perf','신문기사 정리':'hw','수학 독서록 제출':'perf'};S.todos.forEach(t=>t.ty??=(S.sample&&sm[t.t])||'task')}
 S.memos??=S.sample?[{id:uid(),cat:'진로',t:'관심 학과 비교',body:'학과마다 배우는 과목과 졸업 후 진로 적어 보기',d:new Date(Date.now()-3*864e5).toISOString()},{id:uid(),cat:'동아리',t:'다음 발표 피드백 정리',body:'자료 출처 표기, 그래프 축 이름 빠뜨리지 않기',d:new Date(Date.now()-864e5).toISOString()}]:[];
@@ -501,7 +501,8 @@ S.subs??=BASE.map(([k,n])=>({k,n,c:k}));addActs();addLists();syncSubs();
 const save=()=>{try{localStorage.setItem('dreamon.data',JSON.stringify(S));localStorage.setItem('dreamon.rev',String(Date.now()))}catch(e){}window.DreamOnSync?.push?.()};
 let V={p:'home',dsel:rel(0),tab:{},sel:rel(0),mon:rel(0).slice(0,7),ts:'korean'},draft=null,undo=null,tid,lastFocus;
 const runMin=()=>S.run?(Date.now()-S.run.at)/6e4:0;
-const dayMin=k=>Object.values(S.study[k]||{}).reduce((a,b)=>a+b,0)+(k===rel(0)?runMin():0);
+const ttBy=k=>{const o={};Object.values(S.tt[k]||{}).forEach(s=>o[s]=(o[s]||0)+10);return o};
+const dayMin=k=>Object.keys(S.tt[k]||{}).length*10+(k===rel(0)?runMin():0);
 const week=()=>{const o=at(0).getDay();return Array.from({length:7},(_,i)=>rel(i-o))};
 const top_=(en,ko,back)=>`<header class="top">${back?`<button class="do-iconbtn" data-go="home" aria-label="홈으로">${ic('prev')}</button>`:''}<div><h1 class="screen-title">${ko}</h1><p>${en}</p></div></header>`;
 const seg=(id,o)=>{const c=V.tab[id]||o[0][0];return `<div class="do-seg" role="tablist">${o.map(x=>`<button role="tab" aria-selected="${x[0]===c}" data-tab="${id}:${x[0]}">${x[1]}</button>`).join('')}</div>`};
@@ -533,7 +534,7 @@ function cal(){
  return `<section class="do-card"><div class="do-cal-head">${SP}<h2 class="card-title">${y}년 ${m}월</h2><button class="do-iconbtn" data-mon="-1" aria-label="이전 달">${ic('prev')}</button><button class="do-iconbtn" data-mon="1" aria-label="다음 달">${ic('next')}</button></div><div class="do-cal">${o}</div><p class="cal-legend"><span><u class="imp"></u>수행평가·과제·시험</span><span><u></u>할 일</span><span><u class="dd"></u>D-Day</span></p></section>
  <section class="do-card"><h2 class="card-title">${fmt(V.sel)}</h2>${x.length?`<h3 class="psub">D-Day</h3><ul class="do-list">${x.map(t=>`<li><span class="dstar" aria-hidden="true"></span><button class="prow drow" data-dedit="${t.id}" aria-label="${esc(t.t)}, 고치기"><span class="item">${esc(t.t)}</span><span class="caption"><span>${fmt(t.d)}</span></span></button><span class="do-badge ${left(t.d)>=0&&left(t.d)<=3?'is-danger':''}">${dd(t.d)}</span><button class="do-iconbtn" aria-label="${esc(t.t)} 삭제" data-del="days:${t.id}">${ic('trash')}</button></li>`).join('')}</ul>`:''}${a.some(imp)?`<h3 class="psub">마감 일정</h3>${list(a.filter(imp),todo,'')}`:''}${a.some(t=>!imp(t))?`<h3 class="psub">할 일</h3>${list(a.filter(t=>!imp(t)),todo,'')}`:''}${!a.length&&!x.length?'<p class="empty">이날은 일정이 없어요.</p>':''}<div class="two" style="margin-top:12px">${add('todo','할 일 추가').replace('data-add','data-ty="task" data-add')}${add('todo','마감·D-Day 추가').replace('data-add','data-ty="perf" data-add')}</div></section>`}
 function timer(){
- const r=S.run,t=S.study[rel(0)]||{},s=r?Math.floor((Date.now()-r.at)/1000):0;
+ const r=S.run,t=ttBy(rel(0)),s=r?Math.floor((Date.now()-r.at)/1000):0;
  return `<section class="do-card stack"><h2 class="card-title">오늘 공부 시간</h2><span class="big" id="tot">${hm(dayMin(rel(0)))}</span>
  ${r?`<p style="margin:14px 0 0">${sub(r.s)} 공부 중 · <b id="clk">${pad(Math.floor(s/60))}:${pad(s%60)}</b></p>`:`<div class="chips" role="group" aria-label="과목">${Object.keys(SUB).map(k=>`<button data-ts="${k}" aria-pressed="${k===V.ts}">${sub(k)}</button>`).join('')}</div>`}
  <button class="do-btn" data-run style="width:100%">${r?'멈추고 기록하기':'시작하기'}</button></section>
@@ -638,7 +639,7 @@ const wkDays=o=>{const t=at(0),m=(t.getDay()+6)%7;return Array.from({length:7},(
 const inWk=(iso,D)=>{const k=key(new Date(iso));return k>=D[0]&&k<=D[6]};
 const P={
 week(){const o=V.wk||0,D=wkDays(o),P0=wkDays(o-1),m=D.map(dayMin),sum=m.reduce((a,b)=>a+b,0),prev=P0.reduce((a,k)=>a+dayMin(k),0),mx=Math.max(...m,1),by={};
- D.forEach(k=>Object.entries(S.study[k]||{}).forEach(([s,v])=>by[s]=(by[s]||0)+v));
+ D.forEach(k=>Object.entries(ttBy(k)).forEach(([s,v])=>by[s]=(by[s]||0)+v));
  const dl=S.todos.filter(t=>imp(t)&&D.includes(t.d)),dn=dl.filter(t=>t.done),ns=[];
  S.port.forEach(p=>{const c=(p.notes||[]).filter(n=>inWk(n.d,D)).length;if(c||D.includes(p.d))ns.push({p,c})});
  const mm=S.memos.filter(x=>inWk(x.d,D)),nNew=ns.reduce((a,x)=>a+x.c,0)+mm.length,dA=toD(D[0]),dB=toD(D[6]),wk=D[0];
@@ -648,10 +649,10 @@ week(){const o=V.wk||0,D=wkDays(o),P0=wkDays(o-1),m=D.map(dayMin),sum=m.reduce((
  return top_('Weekly Review','이번 주 돌아보기',1)+`<div class="term"><button class="do-iconbtn" data-wk="-1" aria-label="지난주">${ic('prev')}</button><div><b>${dA.getMonth()+1}월 ${dA.getDate()}일 – ${dB.getMonth()===dA.getMonth()?'':dB.getMonth()+1+'월 '}${dB.getDate()}일</b>${o?'<button class="today" data-wk="0">이번 주로</button>':''}</div><button class="do-iconbtn" data-wk="1" aria-label="다음 주" ${o>=0?'disabled':''}>${ic('next')}</button></div>
  <section class="do-card"><div class="wk3"><div><span class="lab">공부 시간</span><b>${hm(sum)}</b>${prev||sum?`<span class="chg ${sum>=prev?'up':'dn'}">${sum>=prev?'▲':'▼'}${hm(Math.abs(sum-prev))}</span>`:''}</div><div><span class="lab">끝낸 마감</span><b>${dn.length}<small>/${dl.length}</small></b></div><div><span class="lab">새 메모</span><b>${nNew}</b></div></div>
  <div class="bars">${D.map((k,i)=>`<div class="${k===rel(0)?'now':''}">${m[i]>=1?(m[i]/60).toFixed(1):0}<i style="height:${m[i]/mx*110}px"></i>${'월화수목금토일'[i]}</div>`).join('')}</div><p class="note" style="margin-top:8px">막대 위 숫자는 시간(h)이에요.</p></section>
- ${Object.keys(by).length?`<section class="do-card"><h2 class="card-title">과목별 공부 시간</h2>${hb(by)}</section>`:''}
+ ${Object.keys(by).length?`<section class="do-card"><h2 class="card-title">과목별 공부 시간</h2>${hb(by)}<p class="note" style="margin-top:10px">데일리 플래너 타임테이블에 칠한 시간을 모았어요. 잘못 기록된 시간은 타임테이블에서 지우개로 지우면 여기서도 빠져요.</p></section>`:`<section class="do-card"><p class="empty" style="margin:0">이 주에는 타임테이블에 칠한 시간이 없어요. 데일리 플래너에서 타이머를 쓰거나 칸을 칠하면 여기에 모여요.</p></section>`}
  <section class="do-card"><h2 class="card-title">이번 주에 한 일</h2>${items.length?`<ul class="do-list">${items.join('')}</ul>`:'<p class="empty">이번 주에 끝낸 마감이나 새 기록이 아직 없어요.</p>'}</section>
  <section class="do-card"><label class="do-field"><span class="card-title" style="display:block;font-size:18px;font-weight:700">한 줄 돌아보기</span><textarea id="wkrev" data-wkk="${wk}" rows="3" maxlength="500" placeholder="이번 주에 잘한 것, 다음 주에 바꿀 것">${esc((S.reviews||{})[wk]||'')}</textarea></label></section>`},
-daily(){const k=V.dsel||rel(0),today=k===rel(0),d=toD(k),a=S.todos.filter(t=>t.d===k),st=S.study[k]||{},dd_=upD().filter(x=>x.main||left(x.d)<=14);
+daily(){const k=V.dsel||rel(0),today=k===rel(0),d=toD(k),a=S.todos.filter(t=>t.d===k),st=ttBy(k),dd_=upD().filter(x=>x.main||left(x.d)<=14);
  return top_('Daily','데일리 플래너')+`<div class="term"><button class="do-iconbtn" data-dstep="-1" aria-label="전날">${ic('prev')}</button><div><b>${d.getMonth()+1}월 ${d.getDate()}일 (${'일월화수목금토'[d.getDay()]})</b>${today?'<span class="do-badge">오늘</span>':`<button class="today" data-dstep="0">오늘로</button>`}</div><button class="do-iconbtn" data-dstep="1" aria-label="다음 날">${ic('next')}</button></div>
  ${today&&dd_.length?`<div class="do-banner do-dday" style="padding:14px 20px"><span class="figure" style="font-size:30px">${dd(dd_[0].d)}</span><div><b class="item">${esc(dd_[0].t)}</b><span class="caption">${fmt(dd_[0].d)}</span></div></div>`:''}
  ${(()=>{if(!today)return '';const od=S.todos.filter(t=>!t.done&&t.d<k).sort(byD);if(!od.length)return '';const mv=od.filter(t=>!imp(t)).length;return `<section class="do-card odcard"><div class="do-row-head"><h2 class="card-title" id="odh">밀린 일</h2><span class="odn">${od.length}</span>${mv>1?`<button class="odall" data-odall>모두 오늘로</button>`:''}<button class="do-iconbtn ttfold" data-odfold aria-expanded="${!odFold}" aria-controls="odbody" aria-label="밀린 일 ${odFold?'펼치기':'접기'}" style="${mv>1?'':'margin-left:auto'}">${ic('next')}</button></div>${odFold?'':`<div id="odbody"><ul class="do-list">${od.map(t=>todo(t,'od')).join('')}</ul><p class="do-muted odnote">마감이 있는 일(수행평가·과제·시험)은 날짜를 옮기지 않아요.</p></div>`}</section>`})()}
@@ -678,7 +679,7 @@ universe(){const t=V.tab.u||'report',L={report:['탐구','탐구 기록 추가']
  +(yrs.length?yrs.map(y=>`<section class="do-card"><h2 class="card-title">${y}학년</h2>${Object.keys(SUB).filter(k=>a.some(p=>p.yr===y&&p.s===k)).map(k=>{const r=a.filter(p=>p.yr===y&&p.s===k).sort((p,q)=>p.d<q.d?1:-1);return `<h3 class="psub">${sub(k)}<span>${r.length}</span></h3><ul class="do-list">${r.map(p=>portRow(p,sv?2:0)).join('')}</ul>`}).join('')}</section>`).join(''):`<section class="do-card"><p class="empty">${tf?'이 태그의 기록이 없어요.':sv?'탐구·아이디어·책에서 책갈피를 누르면 여기에 모여요.':'아직 기록이 없어요.'}</p></section>`)
  +(sv?'':`<section class="do-card">${add(t,L[t][1])}</section>`)},
 miles(){return top_('Milestones','성장 기록',1)+`<p class="g-local">${ic(gLocked()?'lock':gSynced()?'cloud':'device')}<span>${gLocked()?'성적은 동기화 비밀번호로 <b>잠가서</b> 계정에 저장돼요. 앱을 만든 사람도 볼 수 없어요.':gSynced()?'성적은 계정에 저장돼요. 잠금이 꺼져 있어서 앱을 만든 사람(Firebase 주인)이 볼 수 있어요. 설정 → 계정에서 잠글 수 있어요.':'성적은 지금 <b>이 기기에만</b> 있어요. 로그인하면 계정에도 저장되고, 잠금을 켜면 앱을 만든 사람도 볼 수 없어요. 그 전에는 설정 → 백업으로 파일을 받아 두세요.'}</span></p>`+seg('m',[['school','내신'],['mock','모의고사']])+gradePage()},
-stats(){const _b=1,D=Array.from({length:7},(_,i)=>rel(i-6)),m=D.map(dayMin),mx=Math.max(...m,1),sum=m.reduce((a,b)=>a+b,0),by={};D.forEach(k=>Object.entries(S.study[k]||{}).forEach(([s,v])=>by[s]=(by[s]||0)+v));
+stats(){const _b=1,D=Array.from({length:7},(_,i)=>rel(i-6)),m=D.map(dayMin),mx=Math.max(...m,1),sum=m.reduce((a,b)=>a+b,0),by={};D.forEach(k=>Object.entries(ttBy(k)).forEach(([s,v])=>by[s]=(by[s]||0)+v));
  return top_('Statistics','통계',1)+`<section class="do-card"><h2 class="card-title">최근 7일 공부 시간</h2><span class="big">${hm(sum)}</span><div class="bars">${D.map((k,i)=>`<div class="${i===6?'now':''}">${m[i]>=1?(m[i]/60).toFixed(1):0}<i style="height:${m[i]/mx*120}px"></i>${'일월화수목금토'[toD(k).getDay()]}</div>`).join('')}</div><p class="note" style="margin-top:10px">막대 위 숫자는 시간(h)이에요.</p></section><section class="do-card"><h2 class="card-title">과목별 합계</h2>${Object.keys(by).length?hb(by):'<p class="empty">타이머로 공부하면 여기에 모여요.</p>'}</section>`},
 pdetail(){const p=S.port.find(x=>x.id===V.pid);if(!p)return P.universe();const idea=p.k==='idea',frame=idea&&V.pview==='frame',N=(p.notes||[]).slice().sort((a,b)=>a.d<b.d?-1:1),links=(p.links||[]).map(id=>S.port.find(x=>x.id===id)).filter(Boolean),to=p.to&&S.port.find(x=>x.id===p.to);
  return `<header class="top"><button class="do-iconbtn" data-go="${V.pfrom||'universe'}" aria-label="뒤로">${ic('prev')}</button><div><h1 class="screen-title">${PK[p.k]} 노트</h1><p>Note</p></div></header>
