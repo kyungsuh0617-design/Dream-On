@@ -390,6 +390,9 @@ main{padding:36px max(36px,calc((100% - 1040px)/2)) 40px}
 .glock{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center}.glock p{margin:0;font-size:14px;color:var(--ink-muted);font-weight:600}.glock .do-btn{padding:0 22px}
 .gcut{stroke:var(--primary-text);stroke-dasharray:4 3;opacity:.6}.gcutl{font-size:10px;font-weight:700;fill:var(--primary-text)}
 .do-seg [data-gm] .do-icon{width:13px;height:13px;margin-left:3px;vertical-align:-2px}
+.do-field input[type=date],.do-field input[type=time],.do-field input[type=month]{-webkit-appearance:none;appearance:none;display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box;text-align:left;line-height:1.4}
+.do-field input[type=date]::-webkit-date-and-time-value{text-align:left;margin:0}
+.do-field input[type=date]::-webkit-calendar-picker-indicator{margin-left:auto}
 </style></head>
 <body data-theme="day">
 <script>try{const t=localStorage.getItem('dreamon.theme');if(['day','night'].includes(t))document.body.dataset.theme=t}catch(e){}</script>
