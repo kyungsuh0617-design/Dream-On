@@ -233,9 +233,9 @@ body[data-theme="night"] .gr input{color-scheme:dark}
 .tt .tc:nth-child(7n+5){border-left:1px dashed var(--control-line)}
 .tt .tc:hover:not([data-on]){background:var(--soft)}
 .ttfold{margin-right:-10px}.ttfold .do-icon{transform:rotate(-90deg);transition:transform .2s}.ttfold[aria-expanded="false"] .do-icon{transform:rotate(90deg)}
-.ttmini{display:grid;grid-template-columns:repeat(120,minmax(0,1fr));height:14px;margin-top:10px;border-radius:5px;overflow:hidden;background:var(--soft)}
+.ttmini{display:grid;grid-template-columns:repeat(144,minmax(0,1fr));height:14px;margin-top:10px;border-radius:5px;overflow:hidden;background:var(--soft)}
 .ttmini i:nth-child(6n){box-shadow:1px 0 0 var(--surface)}
-.ttax{display:grid;grid-template-columns:repeat(7,1fr);font-size:13px;color:var(--ink-muted);margin-top:4px;width:calc(100% * 7 / 6.667)}
+.ttax{display:grid;grid-template-columns:repeat(8,1fr);font-size:13px;color:var(--ink-muted);margin-top:4px}
 .prow{flex:1;min-width:0;display:block;text-align:left;min-height:44px;padding:4px 0}
 .prow .item{display:block}.prow .caption{display:flex;flex-wrap:wrap;gap:2px 8px;color:var(--ink-muted);font-size:13px}
 .ptag{color:var(--primary-text);font-weight:600}
@@ -490,6 +490,7 @@ main{padding:36px max(36px,calc((100% - 1040px)/2)) 40px}
 [data-theme=night] .top,[data-theme=night] .hero{text-shadow:0 1px 3px rgba(5,3,30,.85),0 2px 18px rgba(5,3,30,.75)}
 [data-theme=night] .yrh,[data-theme=night] .grp{background:#2B2470;color:var(--ink)}
 [data-theme=night] input::placeholder,[data-theme=night] textarea::placeholder{color:#A49DD6}
+.tt .th.dawn{color:var(--primary-text);font-weight:700}
 </style></head>
 <body data-theme="day">
 <script>try{const t=localStorage.getItem('dreamon.theme');if(['day','night'].includes(t))document.body.dataset.theme=t}catch(e){}</script>
@@ -683,17 +684,17 @@ function chart(){const box=$('#gscroll');if(!box)return;const M=model(),c0=curCo
  $('#gy').style.height=h+'px';$('#gy').innerHTML=ticks.map(v=>`<span style="top:${Y(v)}px">${v}</span>`).join('');
  box.scrollLeft=Math.max(0,si*cw-W/2+cw/2)}
 addEventListener('resize',()=>V.p==='miles'&&chart());
-const TTH=Array.from({length:20},(_,i)=>(i+6)%24);
+const TTH=Array.from({length:24},(_,i)=>(i+6)%24);
 let ttFold=false;try{ttFold=localStorage.getItem('dreamon.ttfold')==='1'}catch(e){}
 let dlFold=false;try{dlFold=localStorage.getItem('dreamon.dlfold')==='1'}catch(e){}
 function tt(k){const m=S.tt[k]||{},n=Object.keys(m).length,b=V.brush==='erase'||SUB[V.brush]?V.brush:Object.keys(SUB)[0];
  const head=`<div class="do-row-head"><h2 class="card-title" id="tth">타임테이블</h2><span class="do-muted" id="ttsum" style="margin-left:auto">${n?hm(n*10)+' 칠함':''}</span><button class="do-iconbtn ttfold" data-ttfold aria-expanded="${!ttFold}" aria-controls="ttbody" aria-label="타임테이블 ${ttFold?'펼치기':'접기'}">${ic('next')}</button></div>`;
- if(ttFold)return `<section class="do-card">${head}<div class="ttmini" aria-hidden="true">${Array.from({length:120},(_,i)=>`<i${m[i]?` style="background:var(--sc-${m[i]})"`:''}></i>`).join('')}</div><div class="ttax" aria-hidden="true">${['6','9','12','15','18','21','0'].map(x=>`<span>${x}</span>`).join('')}</div></section>`;
+ if(ttFold)return `<section class="do-card">${head}<div class="ttmini" aria-hidden="true">${Array.from({length:144},(_,i)=>`<i${m[i]?` style="background:var(--sc-${m[i]})"`:''}></i>`).join('')}</div><div class="ttax" aria-hidden="true">${['6','9','12','15','18','21','0','3'].map(x=>`<span>${x}</span>`).join('')}</div></section>`;
  return `<section class="do-card">${head}<div id="ttbody">
  <div class="chips row" role="group" aria-label="칠할 과목">${Object.keys(SUB).map(x=>`<button data-brush="${x}" aria-pressed="${b===x}">${sub(x)}</button>`).join('')}<button data-brush="erase" aria-pressed="${b==='erase'}">지우개</button></div>
  <div class="do-seg ttmode" role="tablist" aria-label="칠하는 방법"><button role="tab" aria-selected="${V.ttmode!=='range'}" data-ttmode="one">한 칸씩</button><button role="tab" aria-selected="${V.ttmode==='range'}" data-ttmode="range">범위로 칠하기</button></div>
- <div class="tt" data-ttday="${k}">${TTH.map((h,r)=>`<span class="th" aria-hidden="true">${h}</span>`+[0,1,2,3,4,5].map(c=>{const i=r*6+c,v=m[i];return `<button class="tc${V.ttA?.day===k&&V.ttA.i===i?' sel':''}" data-tc="${i}" ${v?`data-on="${v}" style="--c:var(--sc-${v})"`:''} aria-label="${h}시 ${c*10}분${v?', '+NM(v):''}"></button>`}).join('')).join('')}</div>
- <p class="note" id="tttip">${V.ttmode==='range'?(V.ttA?.day===k?`<b>${TTH[Math.floor(V.ttA.i/6)]}시 ${V.ttA.i%6*10}분</b>부터예요. 끝나는 칸을 누르면 한꺼번에 칠해져요.`:'시작하는 칸을 누르고, 끝나는 칸을 누르면 그 사이가 한꺼번에 칠해져요.'):'과목을 고르고 칸을 누르거나 옆으로 밀어 칠해요. 칠한 칸을 다시 누르면 지워져요. 타이머로 공부하면 자동으로 칠해져요.'}</p></div></section>`}
+ <div class="tt" data-ttday="${k}">${TTH.map((h,r)=>`<span class="th${r>=18?' dawn':''}" aria-hidden="true">${h}</span>`+[0,1,2,3,4,5].map(c=>{const i=r*6+c,v=m[i];return `<button class="tc${V.ttA?.day===k&&V.ttA.i===i?' sel':''}" data-tc="${i}" ${v?`data-on="${v}" style="--c:var(--sc-${v})"`:''} aria-label="${h}시 ${c*10}분${v?', '+NM(v):''}"></button>`}).join('')).join('')}</div>
+ <p class="note" id="tttip">${V.ttmode==='range'?(V.ttA?.day===k?`<b>${TTH[Math.floor(V.ttA.i/6)]}시 ${V.ttA.i%6*10}분</b>부터예요. 끝나는 칸을 누르면 한꺼번에 칠해져요.`:'시작하는 칸을 누르고, 끝나는 칸을 누르면 그 사이가 한꺼번에 칠해져요.'):'과목을 고르고 칸을 누르면 칠해져요. 여러 칸은 잠깐 꾹 누른 채로 밀어요(그냥 밀면 화면이 움직여요). 칠한 칸을 다시 누르면 지워져요. 맨 아래 0~5시는 그날 밤에 이어진 새벽이에요.'}</p></div></section>`}
 function ttRange(c){const day=c.closest('.tt').dataset.ttday,i=+c.dataset.tc,b=V.brush==='erase'||SUB[V.brush]?V.brush:Object.keys(SUB)[0];
  if(!V.ttA||V.ttA.day!==day){V.ttA={day,i};draw(1);$(`.tc[data-tc="${i}"]`)?.focus({preventScroll:true});return}
  const[a,z]=[Math.min(V.ttA.i,i),Math.max(V.ttA.i,i)],m=(S.tt[day]??={});for(let j=a;j<=z;j++){if(b==='erase')delete m[j];else m[j]=b}if(!Object.keys(m).length)delete S.tt[day];
@@ -704,11 +705,18 @@ function ttSet(c,v){const m=(S.tt[paint.day]??={}),i=c.dataset.tc,h=TTH[Math.flo
  c.setAttribute('aria-label',`${h}시 ${mi}분${v?', '+NM(v):''}`)}
 function ttStart(c){const b=V.brush==='erase'||SUB[V.brush]?V.brush:Object.keys(SUB)[0];paint={day:c.closest('.tt').dataset.ttday,val:b==='erase'||c.dataset.on===b?null:b};ttSet(c,paint.val)}
 function ttEnd(){if(!paint)return;const n=Object.keys(S.tt[paint.day]||{}).length;if(!n)delete S.tt[paint.day];paint=null;save();const t=$('#ttsum');if(t)t.textContent=n?hm(n*10)+' 칠함':''}
-document.addEventListener("pointerdown",e=>{const c=e.target.closest?.(".tc");if(c&&e.button===0&&V.ttmode==='range'){e.preventDefault();ttRange(c);return}if(c&&e.button===0){e.preventDefault();ttStart(c);c.focus({preventScroll:true})}});
-document.addEventListener('pointermove',e=>{if(!paint)return;const c=document.elementFromPoint(e.clientX,e.clientY)?.closest?.('.tc');if(c&&c.closest('.tt')?.dataset.ttday===paint.day)ttSet(c,paint.val)});
+// 손가락: 누르고 바로 움직이면 스크롤, 잠깐 누르고 있다가 움직이면 칠하기, 짧게 탭하면 한 칸
+let tpend=null;const tclear=()=>{if(tpend){clearTimeout(tpend.tm);tpend=null}};
+document.addEventListener("pointerdown",e=>{const c=e.target.closest?.(".tc");if(!c||e.button!==0)return;
+ if(e.pointerType==='touch'){tclear();tpend={c,x:e.clientX,y:e.clientY,range:V.ttmode==='range',tm:V.ttmode==='range'?0:setTimeout(()=>{if(!tpend)return;const cc=tpend.c;tpend=null;ttStart(cc);paint.touch=true;try{navigator.vibrate?.(12)}catch(_){}},300)};return}
+ if(V.ttmode==='range'){e.preventDefault();ttRange(c);return}e.preventDefault();ttStart(c);c.focus({preventScroll:true})});
+document.addEventListener('pointerup',e=>{if(!tpend)return;const p=tpend;tclear();if(Math.hypot(e.clientX-p.x,e.clientY-p.y)>10)return;if(p.range)ttRange(p.c);else{ttStart(p.c);ttEnd()}});
+document.addEventListener('pointercancel',tclear);
+document.addEventListener('touchmove',e=>{if(paint&&paint.touch&&e.cancelable)e.preventDefault()},{passive:false});
+document.addEventListener('pointermove',e=>{if(tpend&&Math.hypot(e.clientX-tpend.x,e.clientY-tpend.y)>10)tclear();if(!paint)return;const c=document.elementFromPoint(e.clientX,e.clientY)?.closest?.('.tc');if(c&&c.closest('.tt')?.dataset.ttday===paint.day)ttSet(c,paint.val)});
 for(const x of['pointerup','pointercancel'])document.addEventListener(x,ttEnd);
-function ttFill(a,b,sb){for(let t=Math.floor(a/6e5)*6e5;t<b;t+=6e5){if(Math.min(t+6e5,b)-Math.max(t,a)<3e5)continue;const d=new Date(t),h=d.getHours();if(h>=2&&h<6)continue;
- const pd=new Date(t-(h<2?864e5:0)),i=((h<2?h+24:h)-6)*6+Math.floor(d.getMinutes()/10);(S.tt[key(pd)]??={})[i]=sb}}
+function ttFill(a,b,sb){for(let t=Math.floor(a/6e5)*6e5;t<b;t+=6e5){if(Math.min(t+6e5,b)-Math.max(t,a)<3e5)continue;const d=new Date(t),h=d.getHours();
+ const pd=new Date(t-(h<6?864e5:0)),i=((h<6?h+24:h)-6)*6+Math.floor(d.getMinutes()/10);(S.tt[key(pd)]??={})[i]=sb}}
 const TH=[['day','Day','#FBFBFE','#1E3565'],['night','Night','#231C69','#6A5BDE']];
 const hms=s=>`${pad(Math.floor(s/3600))}:${pad(Math.floor(s/60)%60)}:${pad(s%60)}`;
 function nextCard(){
