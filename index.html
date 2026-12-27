@@ -491,6 +491,14 @@ main{padding:36px max(36px,calc((100% - 1040px)/2)) 40px}
 [data-theme=night] .yrh,[data-theme=night] .grp{background:#2B2470;color:var(--ink)}
 [data-theme=night] input::placeholder,[data-theme=night] textarea::placeholder{color:#A49DD6}
 .tt .th.dawn{color:var(--primary-text);font-weight:700}
+.tut.spot{background:none;padding:0;display:block;overflow:hidden;backdrop-filter:none;-webkit-backdrop-filter:none}
+.thole{position:absolute;box-shadow:0 0 0 2px rgba(255,255,255,.75),0 0 0 9999px rgba(6,5,30,.68);pointer-events:none;transition:left .3s,top .3s,width .3s,height .3s}
+.tbub{position:absolute;padding:16px 18px 18px;border-radius:20px;background:var(--surface);color:var(--ink);box-shadow:0 18px 48px rgba(0,0,0,.4)}
+.tbub-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}.tbub .step{font-size:13px;font-weight:700;color:var(--ink-muted)}
+.tbub-skip{min-height:40px;padding:0 6px;font-size:14px;font-weight:600;color:var(--ink-muted)}
+.tbub .eyebrow{margin:0;font-family:var(--font-display);font-size:15px;color:var(--primary-text)}.tbub h2{margin:2px 0 6px;font-size:19px}.tbub .t{margin:0 0 14px;font-size:15px;line-height:1.55;color:var(--ink-muted)}
+.tbub .tut-btns .do-btn{flex:1}
+@media (prefers-reduced-motion:reduce){.thole{transition:none}}
 </style></head>
 <body data-theme="day">
 <script>try{const t=localStorage.getItem('dreamon.theme');if(['day','night'].includes(t))document.body.dataset.theme=t}catch(e){}</script>
@@ -1080,14 +1088,18 @@ setInterval(()=>{if(S.run&&$('#clk2'))$('#clk2').textContent=hms(Math.floor((Dat
 
 const TUT=[
  {e:'Welcome',t:'드림 온에 오신 걸 환영해요',img:1,b:['일정, 탐구 기록, 성적을 한곳에 모아 꿈까지 가는 길을 남기는 앱이에요.','먼저, 뭐라고 불러 드릴까요?'],name:1},
- {e:'Daily',t:'하루는 데일리 플래너에서',i:'planner',b:['할 일과 마감을 나눠 적어요. 수행평가, 시험, 과제는 마감으로 따로 모여요.','공부한 시간은 타임테이블에 과목 색으로 칠해요.','타이머를 켜면 공부 시간이 저절로 쌓여요.']},
- {e:'My Journey',t:'달력으로 한 달을 한눈에',i:'calendar',b:['마감이 있는 날은 달력에 표시되고, D-Day는 별로 보여요.','홈의 "이번 주 돌아보기"에서 한 주 공부 시간과 할 일을 정리해요.']},
- {e:'My Universe',t:'탐구와 책은 포트폴리오에',i:'folder',b:['탐구와 책을 학년과 과목(독서, 진로 같은 비교과 포함)별로 모아요.','탐구는 구상 중 → 진행 중 → 완료로 키워 가요. 구상 중일 땐 관찰부터 분석까지 생각의 틀을 채워요.','떠오른 생각은 + 버튼으로 메모에 적고, 나중에 탐구·책·리스트·할 일로 보내요.']},
- {e:'Milestones',t:'성적은 홈에서만 열어요',i:'trophy',b:['내신과 모의고사 성적을 학기별 그래프로 봐요.','하단 메뉴에는 없어서, 친구가 옆에서 봐도 바로 보이지 않아요.','석차는 "석차 보기"를 눌러야 열려요.','로그인하면 성적도 계정에 저장돼요. 잠금을 켜면 앱을 만든 사람도 볼 수 없어요.']},
+ {e:'D-Day',go:'home',sel:['.do-dday.hd'],t:'가장 중요한 날까지',b:'시험, 대회 같은 날까지 남은 날을 세어 줘요. 누르면 디데이 화면이 열리고, 별을 눌러 홈에 먼저 띄울 날을 골라요.'},
+ {e:'Add',go:'home',sel:['[data-plus]'],t:'+ 버튼으로 바로 적기',b:'할 일, 메모, 리스트 항목을 어느 화면에서든 바로 추가해요. 할 일은 할 일과 마감(수행평가·과제·시험)으로 나누고, 매주 하는 일은 반복으로 한 번만 넣어요.'},
+ {e:'Daily',go:'daily',sel:['section:has([data-ty="task"])'],t:'하루는 데일리 플래너에서',b:'오늘 할 일과 다가오는 마감을 봐요. 날짜가 지난 일은 맨 위 "밀린 일"에 모여서 오늘로 옮길 수 있어요.'},
+ {e:'Timetable',go:'daily',sel:['section:has(#ttbody)','section:has(.ttmini)'],t:'공부 시간은 타임테이블에',b:'과목을 고르고 칸을 칠해요. 꾹 누른 채 밀면 여러 칸이 칠해져요. 타이머를 켜면 저절로 칠해지고, 칠한 시간이 이번 주 통계가 돼요.'},
+ {e:'My Universe',go:'universe',sel:['.pfil'],t:'탐구와 책은 포트폴리오에',b:'학년·과목·태그로 걸러 봐요. 탐구는 구상 중 → 진행 중 → 완료로 키우고, 구상 중일 땐 관찰부터 분석까지 생각의 틀을 채워요.'},
+ {e:'My Notes',go:'memo',pre:()=>{V.mtab='memo'},sel:['[data-msend]','[data-add="memo"]'],t:'떠오른 생각은 메모로',b:'메모는 구분 없이 적고, 종이비행기를 눌러 할 일·리스트·탐구·책으로 보내요. 옆 "리스트" 탭에는 읽을 책 같은 체크리스트를 만들어요.'},
+ {e:'Milestones',go:'home',sel:['.do-tile[data-go="miles"]'],t:'성적은 홈에서만 열어요',b:'하단 메뉴에는 없어서, 친구가 옆에서 봐도 바로 보이지 않아요. 석차와 백분위는 "보기"를 눌러야 열려요.'},
+ {e:'My Page',go:'settings',sel:['.mlist'],t:'마이페이지',b:'테마와 응원 문구, 과목, 고정 일정을 바꾸고, 데이터와 보안에서 로그인과 잠금을 관리해요.'},
  {e:'Ready',t:'마지막으로 테마를 골라요',i:'settings',b:['언제든 마이페이지 → 꾸미기에서 바꿀 수 있어요.'],theme:1,sample:1}];
 let tutI=0,tutOn=false;
 const tutName=()=>{const n=$('#tutname');if(n){S.name=n.value.trim()||'Dreamer';save()}};
-function tutDraw(){const x=TUT[tutI],last=tutI===TUT.length-1,c=document.body.dataset.theme;
+function tutDraw(){const x=TUT[tutI],last=tutI===TUT.length-1,c=document.body.dataset.theme;if(x.sel){tutSpot(x);return}$('#tut').classList.remove('spot');
  $('#tut').innerHTML=`<div class="tut-top"><span class="step">${tutI+1} / ${TUT.length}</span>${last?'<span></span>':'<button class="tut-skip" data-tut="skip">건너뛰기</button>'}</div>
  <div class="tut-art" aria-hidden="true"><div class="tut-orb">${x.img?'<img src="icon-192.png" alt="">':ic(x.i)}</div></div>
  <section class="do-card tut-card"><p class="eyebrow" aria-hidden="true">${x.e}</p><h2 id="tutT">${x.t}</h2>${x.b.length>1&&!x.name?`<ul>${x.b.map(t=>`<li>${t}</li>`).join('')}</ul>`:x.b.map(t=>`<p class="t">${t}</p>`).join('')}
@@ -1096,8 +1108,19 @@ function tutDraw(){const x=TUT[tutI],last=tutI===TUT.length-1,c=document.body.da
  <div class="tut-dots" aria-hidden="true">${TUT.map((_,i)=>`<i class="${i===tutI?'on':''}"></i>`).join('')}</div>
  <div class="tut-btns">${tutI?'<button class="do-btn is-outline" data-tut="prev">이전</button>':''}<button class="do-btn" data-tut="${last?'done':'next'}">${last?'시작하기':'다음'}</button></div></section>`;
  const f=$('#tutname')||$('#tut [data-tut="next"],#tut [data-tut="done"]');f?.focus({preventScroll:true})}
+function tutSpot(x){const T=$('#tut');T.classList.add('spot');x.pre?.();if(V.p!==x.go){V.p=x.go;draw()}
+ const el=x.sel.map(q=>$(q)).find(Boolean);if(el&&el.closest('#main'))el.scrollIntoView({block:el.offsetHeight>innerHeight*.45?'start':'center'});
+ T.innerHTML=`<div class="thole" aria-hidden="true"></div><div class="tbub"><div class="tbub-top"><span class="step">${tutI+1} / ${TUT.length}</span><button class="tbub-skip" data-tut="skip">건너뛰기</button></div><p class="eyebrow" aria-hidden="true">${x.e}</p><h2 id="tutT">${x.t}</h2><p class="t">${x.b}</p><div class="tut-btns"><button class="do-btn is-outline" data-tut="prev">이전</button><button class="do-btn" data-tut="next">다음</button></div></div>`;
+ requestAnimationFrame(()=>requestAnimationFrame(()=>{tutPlace();$('#tut [data-tut="next"]')?.focus({preventScroll:true})}))}
+function tutPlace(){const x=TUT[tutI];if(!tutOn||!x?.sel)return;const T=$('#tut'),h=T.querySelector('.thole'),bb=T.querySelector('.tbub');if(!h||!bb)return;const el=x.sel.map(q=>$(q)).find(Boolean),R=T.getBoundingClientRect(),vw=R.width,vh=R.height,bw=Math.min(380,vw-32);
+ if(!el){h.style.cssText='left:50%;top:45%;width:0;height:0';bb.style.cssText=`width:${bw}px;left:${(vw-bw)/2}px;top:30%`;return}
+ const r=el.getBoundingClientRect(),p=8,round=r.width<90&&Math.abs(r.width-r.height)<24,left=r.left-R.left-p,w=r.width+2*p;let top=r.top-R.top-p,hh=r.height+2*p;if(top<8){hh+=top-8;top=8}hh=Math.min(hh,vh*.52);
+ h.style.cssText=`left:${left}px;top:${top}px;width:${w}px;height:${hh}px;border-radius:${round?'50%':'22px'}`;
+ const bh=bb.offsetHeight,bl=Math.max(16,Math.min(vw-bw-16,left+w/2-bw/2));
+ bb.style.cssText=`width:${bw}px;left:${bl}px;`+(vh-(top+hh)>=bh+24?`top:${top+hh+12}px`:top>=bh+24?`top:${top-bh-12}px`:`bottom:16px`)}
+addEventListener('resize',()=>{if(tutOn)tutPlace()});
 function tutOpen(){tutI=0;tutOn=true;$('#tut').hidden=false;$('#main').inert=$('#nav').inert=true;tutDraw()}
-function tutClose(){tutName();tutOn=false;$('#tut').hidden=true;$('#tut').innerHTML='';$('#main').inert=$('#nav').inert=false;try{localStorage.setItem('dreamon.tut','1')}catch(e){}tutSeen=true;if(!S.tutDone){S.tutDone=1;save()}draw();$('#main').focus({preventScroll:true})}
+function tutClose(){tutName();tutOn=false;$('#tut').hidden=true;$('#tut').innerHTML='';$('#tut').classList.remove('spot');V.p='home';$('#main').inert=$('#nav').inert=false;try{localStorage.setItem('dreamon.tut','1')}catch(e){}tutSeen=true;if(!S.tutDone){S.tutDone=1;save()}draw();$('#main').focus({preventScroll:true})}
 function splashRun(then){const sp=$('#splash'),rm=matchMedia('(prefers-reduced-motion: reduce)').matches;let done=false;
  const end=()=>{if(done)return;done=true;if(!tutSeen&&window.DreamOnSync){sp.onclick=null;startOpen();return}sp.classList.add('out');setTimeout(()=>{sp.hidden=true;sp.classList.remove('out')},rm?0:500);then()};
  sp.hidden=false;sp.onclick=end;setTimeout(end,rm?900:1900)}
