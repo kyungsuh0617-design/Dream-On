@@ -485,6 +485,11 @@ main{padding:36px max(36px,calc((100% - 1040px)/2)) 40px}
 .ptg{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:2px}.ptg>span{font-size:12.5px;font-weight:600;color:var(--primary-text);background:var(--soft);padding:4px 10px;border-radius:999px}.ptg .more{background:none;color:var(--ink-muted);padding:4px 2px}
 .ptg .plnk{display:inline-flex;align-items:center;gap:4px;background:none;padding:4px 2px}.plnk .do-icon{width:14px;height:14px}
 .pbm{margin:8px 8px 0 0}.pbm[aria-pressed=true] .do-icon{fill:currentColor;color:var(--primary)}
+[data-theme=night]{--surface-glass:#1C1759F2;--ink-muted:#D2CCF6;--line:#3B3489;--control-line:#9A92DA;--primary:#5B4BD6}
+[data-theme=night].do-scene,[data-theme=night] .do-scene{background-image:linear-gradient(180deg,rgba(13,10,60,0) 0,rgba(13,10,60,.3) 240px,rgba(13,10,60,.55) 100%),var(--scene)}
+[data-theme=night] .top,[data-theme=night] .hero{text-shadow:0 1px 3px rgba(5,3,30,.85),0 2px 18px rgba(5,3,30,.75)}
+[data-theme=night] .yrh,[data-theme=night] .grp{background:#2B2470;color:var(--ink)}
+[data-theme=night] input::placeholder,[data-theme=night] textarea::placeholder{color:#A49DD6}
 </style></head>
 <body data-theme="day">
 <script>try{const t=localStorage.getItem('dreamon.theme');if(['day','night'].includes(t))document.body.dataset.theme=t}catch(e){}</script>
