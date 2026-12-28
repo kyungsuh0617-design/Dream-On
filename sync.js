@@ -3,7 +3,7 @@
 // 모든 기록은 내 계정(Firestore `users/내 uid` 문서)에 저장된다. 잠금은 항목별로 고른다.
 // 두 기기에서 따로 고친 기록은 마지막으로 맞춘 기록(base)을 기준으로 항목마다 합친다.
 //   - 일정, 할 일, 타임테이블, 메모장 등: 그대로 저장
-//   - 포트폴리오(S.port), 성적(S.school, S.mock): 각각 잠금을 켜거나 끌 수 있다.
+//   - 포트폴리오(S.port), 성적(S.school, S.mock, S.whole=전교 석차): 각각 잠금을 켜거나 끌 수 있다.
 //     잠근 항목은 동기화 비밀번호로 이 기기 안에서 암호화(PBKDF2 + AES-GCM)한 뒤 한 덩어리로 저장한다.
 //     Firebase 프로젝트 주인도 내용을 볼 수 없다. 비밀번호는 어디에도 저장하거나 보내지 않는다.
 //     잠그지 않은 항목은 다른 기록처럼 그대로 저장한다.
@@ -13,7 +13,7 @@ const cfg = window.DREAMON_FIREBASE;
 const V = '13.5.1';
 const ITER = 600000;            // PBKDF2 반복 횟수
 const MAX = 900000;             // Firestore 문서 한도(1MiB)보다 여유 있게
-const GRADES = ['school', 'mock'];
+const GRADES = ['school', 'mock', 'whole'];
 const DEV_KEY = 'dreamon.device', REV_KEY = 'dreamon.rev', SYNC_KEY = 'dreamon.synced', UID_KEY = 'dreamon.uid', KEY_PREFIX = 'dreamon.key.';
 const NONE = { port: false, grades: false };
 
@@ -172,7 +172,7 @@ async function start() {
       const doc = { app: 'dream-on', format: 3, lock: anyLock(L), lockSel: { ...L }, data: JSON.stringify(shared(S)), rev: num(REV_KEY) || Date.now(), device, updatedAt: F.serverTimestamp() };
       const box = {};
       if (L.port) box.port = S.port || []; else doc.portData = JSON.stringify(S.port || []);
-      if (L.grades) GRADES.forEach(k => box[k] = S[k] || []); else doc.gradeData = JSON.stringify({ school: S.school || [], mock: S.mock || [] });
+      if (L.grades) GRADES.forEach(k => box[k] = S[k] || []); else doc.gradeData = JSON.stringify(Object.fromEntries(GRADES.map(k => [k, S[k] || []])));
       if (anyLock(L)) { doc.port = await seal(key, box); doc.kdf = { salt: b64(salt), iter: ITER } }
       const size = doc.data.length + (doc.portData || '').length + (doc.gradeData || '').length + (doc.port?.ct.length || 0);
       if (size > MAX) { writing = false; return set({ status: 'error', err: '기록이 너무 많아 계정에 저장할 수 없어요. 마이페이지 → 데이터와 보안에서 파일로 받아 두세요.' }) }
@@ -239,7 +239,7 @@ async function start() {
     let snap;
     try { snap = await F.getDoc(ref) } catch (e) { console.error(e); return set({ status: 'error', err: msg(e) }) }
     cloud = snap.exists() ? snap.data() : null;
-    if (!cloud || !cloud.format || cloud.format < 2) return set({ needPass: 'choose', passMode: '', status: '', lock: { ...NONE } });   // 처음: 잠글 항목 고르기
+    if (!cloud || !cloud.format || cloud.format < 2) return set({ needPass: 'choose', passMode: '', status: '', lock: { ...NONE }, fresh: !cloud });   // fresh: 이 계정을 처음 만든 것   // 처음: 잠글 항목 고르기
     set({ lock: lockOf(cloud) });
     if (!cloud.kdf) return merge(cloud);                                                  // 잠금 없이 쓰는 계정
     if (await loadKey(cloud.kdf.salt)) {
@@ -250,7 +250,7 @@ async function start() {
 
   A.onAuthStateChanged(auth, user => {
     if (user) connect(user);
-    else { unsub?.(); unsub = null; ref = null; key = null; cloud = null; set({ user: null, status: '', conflict: null, busy: false, needPass: '', passMode: '', passErr: '', lock: { ...NONE }, pend: null }) }
+    else { unsub?.(); unsub = null; ref = null; key = null; cloud = null; set({ user: null, fresh: false, status: '', conflict: null, busy: false, needPass: '', passMode: '', passErr: '', lock: { ...NONE }, pend: null }) }
   });
   A.getRedirectResult(auth).catch(e => set({ err: msg(e) }));
   addEventListener('online', () => { if (ref && state.status === 'offline') write() });
