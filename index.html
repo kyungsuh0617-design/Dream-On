@@ -666,6 +666,8 @@ function model(){
 const colHas=(M,c)=>c.pts.some(p=>M.val('avg',c,p)!==null);
 function curCol(M){let k=G.col[M.t+G.sch];if(!M.cols.some(c=>c.key===k)){const h=M.cols.filter(c=>colHas(M,c));k=(h[h.length-1]||M.cols[0]||{}).key}return M.cols.find(c=>c.key===k)}
 const pGrade=v=>v<=10?1:v<=34?2:v<=66?3:v<=90?4:5;
+const r1=v=>v===null?null:Math.round(v*10)/10;
+const wGrade=c=>{let a=0,w=0;S.school.forEach(r=>{const R=r[c.f+'R'],N=r[c.f+'N'];if(r.yr===c.y&&r.sem===c.s&&nz(R)&&nz(N)&&N>0){const k=r.cr||1;a+=pGrade(R/N*100)*k;w+=k}});return w?a/w:null};
 const pchg=(prev,cur)=>{if(!nz(prev)||!nz(cur))return'';const d=+(prev-cur).toFixed(1);return d>0?`<span class="chg up" aria-label="상위 %가 ${fx(d,1)}%p 올랐어요">▲${fx(d,1)}%p</span>`:d<0?`<span class="chg dn" aria-label="상위 %가 ${fx(-d,1)}%p 내려갔어요">▼${fx(-d,1)}%p</span>`:'<span class="chg eq" aria-label="변화 없음">−</span>'};
 const chg=(prev,cur,pts)=>{if(!nz(prev)||!nz(cur))return'';const d=+(pts?cur-prev:prev-cur).toFixed(pts?1:2),u=pts?'점':'등급';return d>0?`<span class="chg up" aria-label="${fx(d,2)}${u} 올랐어요">▲${fx(d,2)}</span>`:d<0?`<span class="chg dn" aria-label="${fx(-d,2)}${u} 내려갔어요">▼${fx(-d,2)}</span>`:'<span class="chg eq" aria-label="변화 없음">−</span>'};
 function gradePage(){const M=model(),sch=M.t==='school',mraw=!!M.mraw,raw=(sch&&(G.sch==='raw'||G.sch==='pct'))||mraw,pct=sch&&G.sch==='pct';
@@ -688,7 +690,7 @@ const cap=r=>mraw?(nz(r.g)?r.g+'등급':''):raw?(nz(r.cr)?r.cr+'학점':''):sch?
  <p class="note">${pct?(M.cols.some(c=>colHas(M,c))?'과목별 석차를 상위 %(백분위)로 그려요. 세로축 숫자는 상위 %이고, 위로 갈수록 잘한 거예요. 점선은 5등급제 등급 경계(1등급 10%, 2등급 34%)예요.':'아직 넣은 석차가 없어요. 아래 "이 기록 수정하기"에서 시험마다 등수와 인원을 넣으면 그려져요.'):mraw?'시험별 원점수예요. 한국사·사회·과학은 50점 만점이라 낮게 그려져요. 평균은 100점 만점인 국어·영어·수학만 내요.':raw?'중간·기말고사 원점수예요. 학기 등급은 학기별에서 봐요.':sch?'학기말에 나오는 과목별 등급이에요. 1등급이 위쪽이에요.':'1등급이 위쪽이에요.'}</p></section>
  <section class="do-card"><div class="do-row-head"><h2 class="card-title">${name}</h2>${sch?`<button class="rkshow" data-rkshow aria-pressed="${!!V.rankShow}">${V.rankShow?'석차 숨기기':'석차 보기'}</button>`:''}</div>
  ${sch&&V.rankShow&&!rows.some(([k,r])=>nz(r[rf+'R']))?`<p class="note" style="margin-top:6px">이 기간에 넣은 석차가 없어요. 아래 수정하기 → ${G.sch==='g'?'학기 성적':'시험'} → "석차도 넣기"에서 넣을 수 있어요.</p>`:''}
- ${nz(avg)?(pct?`<div class="gsum"><span class="big">${pGrade(avg)}<small class="gu">등급</small></span><span class="gpct">(상위 ${fx(avg,1)}%)</span><span class="do-muted">학점 가중 평균 석차 백분위</span>${pchg(prevAvg,avg)}</div>`:`<div class="gsum"><span class="big">${fx(avg,raw?1:2)}</span><span class="do-muted">${lab}${!raw&&cr?' · '+cr+'학점':''}</span>${chg(prevAvg,avg,raw)}</div>`):''}
+ ${nz(avg)?(pct?`<div class="gsum"><span class="big">${fx(r1(wGrade(c)),1)}<small class="gu">등급</small></span><span class="gpct">(상위 ${fx(avg,1)}%)</span><span class="do-muted">과목별 등급의 학점 가중 평균</span>${prevC?chg(r1(wGrade(prevC)),r1(wGrade(c)),false):''}</div>`:`<div class="gsum"><span class="big">${fx(avg,raw?1:2)}</span><span class="do-muted">${lab}${!raw&&cr?' · '+cr+'학점':''}</span>${chg(prevAvg,avg,raw)}</div>`):''}
  ${list(rows,([k,r])=>`<li><div><span class="item">${sub(k)}</span><span class="caption">${cap(r)}${rk(r)}</span></div><span class="gright">${chg(prevV(k),r[f],raw)}${badge(r)}</span></li>`,raw?'아직 이 시험의 기록이 없어요.':'아직 이 학기의 등급이 없어요. 학기가 끝나면 넣어요.')}
  <button class="do-btn is-outline" data-gedit="${M.t}:${editKey}">${rows.length?'이 기록 수정하기':'기록 추가하기'}</button></section>${pct?wholeCard():''}`}
 const WP={mid:'중간고사',sem:'학기말'},WC={mid:'var(--primary)',sem:'#C8A24A'},WX={mid:.32,sem:.68};
