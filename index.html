@@ -671,7 +671,7 @@ const cap=r=>mraw?(nz(r.g)?r.g+'등급':''):raw?(nz(r.cr)?r.cr+'학점':''):sch?
  <div class="gchart${pct&&!V.rankShow?' is-locked':''}"><div class="gy" id="gy" aria-hidden="true"></div><div id="gscroll"${pct&&!V.rankShow?' aria-hidden="true" inert':''}></div>${pct&&!V.rankShow?'<div class="glock"><p>백분위는 가려 두었어요</p><button class="do-btn" data-rkshow>백분위 보기</button></div>':''}</div>
  <p class="note">${pct?(M.cols.some(c=>colHas(M,c))?'과목별 석차를 상위 %(백분위)로 그려요. 세로축 숫자는 상위 %이고, 위로 갈수록 잘한 거예요. 점선은 5등급제 등급 경계(1등급 10%, 2등급 34%)예요.':'아직 넣은 석차가 없어요. 아래 "이 기록 수정하기"에서 시험마다 등수와 인원을 넣으면 그려져요.'):mraw?'시험별 원점수예요. 한국사·사회·과학은 50점 만점이라 낮게 그려져요. 평균은 100점 만점인 국어·영어·수학만 내요.':raw?'중간·기말고사 원점수예요. 학기 등급은 학기별에서 봐요.':sch?'학기말에 나오는 과목별 등급이에요. 1등급이 위쪽이에요.':'1등급이 위쪽이에요.'}</p></section>
  <section class="do-card"><div class="do-row-head"><h2 class="card-title">${name}</h2>${sch?`<button class="rkshow" data-rkshow aria-pressed="${!!V.rankShow}">${V.rankShow?'석차 숨기기':'석차 보기'}</button>`:''}</div>
- ${sch&&V.rankShow&&!rows.some(([k,r])=>nz(r[rf+'R']))?'<p class="note" style="margin-top:6px">이 기간에 넣은 석차가 없어요. 아래 수정하기에서 넣을 수 있어요.</p>':''}
+ ${sch&&V.rankShow&&!rows.some(([k,r])=>nz(r[rf+'R']))?`<p class="note" style="margin-top:6px">이 기간에 넣은 석차가 없어요. 아래 수정하기 → ${G.sch==='g'?'학기 성적':'시험'} → "석차도 넣기"에서 넣을 수 있어요.</p>`:''}
  ${nz(avg)?`<div class="gsum"><span class="big">${fx(avg,raw?1:2)}</span><span class="do-muted">${lab}${!raw&&cr?' · '+cr+'학점':''}</span>${chg(prevAvg,avg,raw)}</div>`:''}
  ${list(rows,([k,r])=>`<li><div><span class="item">${sub(k)}</span><span class="caption">${cap(r)}${rk(r)}</span></div><span class="gright">${chg(prevV(k),r[f],raw)}${badge(r)}</span></li>`,raw?'아직 이 시험의 기록이 없어요.':'아직 이 학기의 등급이 없어요. 학기가 끝나면 넣어요.')}
  <button class="do-btn is-outline" data-gedit="${M.t}:${editKey}">${rows.length?'이 기록 수정하기':'기록 추가하기'}</button></section>`}
@@ -871,7 +871,7 @@ const KIND={todo:'할 일',memo:'메모',report:'탐구',book:'책',school:'내�
 const SF={mid:[['mid','원점수'],['midR','석차'],['midN','인원']],fin:[['fin','원점수'],['finR','석차'],['finN','인원']],sem:[['cr','학점'],['g','등급'],['semR','석차'],['semN','인원']]},RK=f=>/[RN]$/.test(f),ALLF=['cr','mid','fin','g','midR','midN','finR','finN','semR','semN'];
 function gInit(d){if(d.yr)return;const sch=d.k==='school',L=sch?S.school:S.mock,m=at(0).getMonth()+1;d.yr=L.length?Math.max(...L.map(r=>r.yr)):1;
  if(sch){d.sem=m>=3&&m<=8?1:2;d.part=[3,4,5,9,10].includes(m)?'mid':'fin'}else{const ms=L.filter(r=>r.yr===d.yr).map(r=>r.mo);d.mo=[3,4,6,7,9,10,11].find(x=>x>=m&&!ms.includes(x))||[3,4,6,7,9,10,11].find(x=>!ms.includes(x))||10}gLoad(d)}
-function gLoad(d){d.rows={};d.err='';d.bad='';if(d.k==='school'){const F=SF[d.part].map(x=>x[0]);S.school.filter(r=>r.yr===+d.yr&&r.sem===+d.sem).forEach(r=>{const o=Object.fromEntries(F.map(f=>[f,r[f]??''])),nf=d.part+'N';if(o[nf]==='')o[nf]=r.midN??r.finN??r.semN??'';d.rows[r.s]=o})}
+function gLoad(d){d.rows={};d.err='';d.bad='';if(d.k==='school'){const F=SF[d.part].map(x=>x[0]);S.school.filter(r=>r.yr===+d.yr&&r.sem===+d.sem).forEach(r=>{const o=Object.fromEntries(F.map(f=>[f,r[f]??''])),nf=d.part+'N';if(o[nf]==='')o[nf]=r.midN??r.finN??r.semN??'';d.rows[r.s]=o});if(S.school.some(r=>r.yr===+d.yr&&r.sem===+d.sem&&nz(r[d.part+'R'])))d.rk=true}
  else S.mock.filter(r=>r.yr===+d.yr&&r.mo===+d.mo).forEach(r=>d.rows[r.s]={raw:r.raw??'',g:r.g??''})}
 const gHas=d=>d.k==='school'?S.school.some(r=>r.yr===+d.yr&&r.sem===+d.sem&&SF[d.part].some(x=>nz(r[x[0]]))):S.mock.some(r=>r.yr===+d.yr&&r.mo===+d.mo);
 function gForm(){const d=draft,sch=d.k==='school',F=sch?SF[d.part].filter(f=>d.rk||!RK(f[0])):[['raw','원점수'],['g','등급']],ks=sch?GSUB():MOCKSUB;
@@ -881,7 +881,7 @@ function gForm(){const d=draft,sch=d.k==='school',F=sch?SF[d.part].filter(f=>d.r
  ${d.err?`<p class="err" role="alert">${esc(d.err)}</p>`:''}
  <div class="gr" style="--c:${F.length}"><span class="h">과목</span>${F.map(f=>`<span class="h">${f[1]}</span>`).join('')}
  ${ks.map(k=>`<span class="do-subject" style="--dot:var(--sc-${k})">${NM(k)}</span>`+F.map(f=>`<input data-gs="${k}" data-gf="${f[0]}" inputmode="${f[0]==='mid'||f[0]==='fin'?'decimal':'numeric'}" aria-label="${NM(k)} ${f[1]}" value="${esc(d.rows[k]?.[f[0]]??'')}" ${d.bad===k+f[0]?'aria-invalid="true"':''} autocomplete="off">`).join('')).join('')}</div>
- ${sch?`<button type="button" class="do-btn is-outline rkbtn" data-grk aria-pressed="${!!d.rk}">${d.rk?'석차 칸 숨기기':'석차도 입력하기'}</button>`:''}
+ ${sch?`<button type="button" class="do-btn is-outline rkbtn" data-grk aria-pressed="${!!d.rk}">${d.rk?'석차 칸 숨기기':d.part==='sem'?'학기말 석차도 넣기':d.part==='mid'?'중간고사 석차도 넣기':'기말고사 석차도 넣기'}</button>`:''}
  <p class="note">${!sch?'한국사·사회·과학은 50점 만점이에요. 빈 과목은 저장하지 않아요.':d.rk?'석차는 등수, 인원은 그 과목을 들은 학생 수예요. 인원을 넣으면 상위 몇 %인지 계산해요.':d.part==='sem'?'학기가 끝나면 나오는 과목별 학점과 등급(1~5)이에요.':'이 시험을 안 본 과목은 비워 두세요.'}</p>
  ${gHas(d)?`<button type="button" class="do-btn is-danger" data-gdel>${sch?'이 '+PART[d.part]+' 기록 삭제':'이 시험 기록 삭제'}</button>`:''}`}
 function memoForm(){const d=draft;
