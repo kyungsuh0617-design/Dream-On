@@ -539,6 +539,7 @@ const ACTS=[['jayul','자율·자치','#12A594'],['club','동아리','#D6409F'],
 function addLists(){S.lists??=[];if(S.listsInit)return;S.listsInit=1;if(S.sample&&!S.lists.length){const it=(t,done)=>({id:uid(),t,done:!!done});S.lists.push({id:uid(),t:'읽을 책',e:'📚',pin:true,items:[it('총, 균, 쇠'),it('넛지',1),it('팩트풀니스'),it('국가는 왜 실패하는가'),it('사피엔스',1)]},{id:uid(),t:'시험 끝나고 할 일',e:'🎉',pin:true,items:[it('방탈출 가기',1),it('영화 보기'),it('머리 자르기'),it('서점 구경하기')]})}}
 const CHEER={t:'오늘도, 한 걸음 더',b:'지금 이 순간도\n꿈을 향해 나아가는 중이에요.'},cheer=()=>({t:(S.cheer?.t||'').trim()||CHEER.t,b:(S.cheer?.b??CHEER.b)});
 const LEMO=['📚','🎉','✈️','🎬','🛒','⭐'],emoOf=v=>{const seg=window.Intl?.Segmenter?[...new Intl.Segmenter('ko',{granularity:'grapheme'}).segment(v)].map(x=>x.segment):[...v];const e=seg.filter(g=>/\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(g));return e.length?e[e.length-1]:''};
+const repDays=R=>R.f==='day'?[0,1,2,3,4,5,6]:R.f==='wkday'?[1,2,3,4,5]:[...(R.days||[])];
 const DOWS='일월화수목금토',WKO=[1,2,3,4,5,6,0],REP0=()=>({f:'none',days:[],end:'',endOn:false});
 const repTxt=r=>r.f==='day'?'매일':r.f==='wkday'?'평일':r.f==='week'?'매주 '+WKO.filter(i=>(r.days||[]).includes(i)).map(i=>DOWS[i]).join('·'):'';
 const repOn=(r,k)=>{if(k<r.start||(r.end&&k>r.end)||(r.skip||[]).includes(k))return false;const w=toD(k).getDay();return r.f==='day'||(r.f==='wkday'&&w>0&&w<6)||(r.f==='week'&&(r.days||[]).includes(w))};
@@ -933,11 +934,11 @@ function litemForm(){const d=draft,L=S.lists||[];if(!L.some(l=>l.id===d.lid))d.l
  ${nw?`<label class="do-field" style="margin-top:8px"><span>새 리스트 이름</span><input id="f-lnew" maxlength="24" value="${esc(d.lname||'')}" placeholder="예: 읽을 책" autocomplete="off"></label>`:`<button type="button" class="lnew" data-lpknew>+ 새 리스트 만들기</button>`}</div>
  <label class="do-field"><span>항목</span><input id="f-t" required maxlength="60" value="${esc(d.t)}" autocomplete="off" enterkeyhint="done"></label>`}
 function repUI(){const d=draft,R=d.rep??=REP0();if(!d.repOpen&&R.f==='none')return `<button type="button" class="rowbtn" data-repopen aria-expanded="false">${ic('repeat')}반복<em>안 함 ${ic('next')}</em></button>`;
- const opts=[['none','안 함'],['day','매일'],['wkday','평일'],['week','매주']].filter(x=>!d.repEdit||x[0]!=='none');
+ const opts=[['none','안 함'],['day','매일'],['wkday','평일'],['week','요일 고르기']].filter(x=>!d.repEdit||x[0]!=='none');
  const note=R.f==='week'&&!R.days.length?'요일을 하나 이상 골라 주세요.':`${repTxt(R)} 반복 · ${R.endOn&&R.end?`${fmt(R.end)}까지 ${repCount({...R,start:d.d})}번`:'끝나는 날 없이 계속 생겨요'}`;
  return `<div class="repbox"><div class="hd">${ic('repeat')}반복${R.f==='none'?'<button type="button" class="repx" data-repopen aria-expanded="true">접기</button>':''}</div>
  <div class="chips rep" role="radiogroup" aria-label="반복">${opts.map(([v,l])=>`<button type="button" role="radio" aria-checked="${R.f===v}" data-repf="${v}">${l}</button>`).join('')}</div>
- ${R.f==='week'?`<div class="wk" role="group" aria-label="요일">${WKO.map(i=>`<button type="button" aria-pressed="${R.days.includes(i)}" data-repd="${i}" aria-label="${DOWS[i]}요일">${DOWS[i]}</button>`).join('')}</div>`:''}
+ ${R.f!=='none'?`<div class="wk" role="group" aria-label="반복할 요일">${WKO.map(i=>`<button type="button" aria-pressed="${repDays(R).includes(i)}" data-repd="${i}" aria-label="${DOWS[i]}요일">${DOWS[i]}</button>`).join('')}</div>`:''}
  ${R.f!=='none'?`<div class="do-field"><span id="rel">끝나는 날</span><div class="chips rep" role="radiogroup" aria-labelledby="rel"><button type="button" role="radio" aria-checked="${!R.endOn}" data-repend="0">끝 없음</button><button type="button" role="radio" aria-checked="${!!R.endOn}" data-repend="1">날짜 정하기</button></div>${R.endOn?`<input id="f-repend" class="repdate" type="date" value="${esc(R.end||'')}" min="${esc(d.d||'')}" aria-label="끝나는 날">`:''}</div><p class="rnote">${note}</p>`:''}</div>`}
 function sheet(){const v=$('#veil'),keep=$('#veil .sheet')?.scrollTop||0;if(!draft){v.hidden=true;v.innerHTML='';return}
  const X=`<button type="button" class="do-iconbtn" data-close aria-label="닫기">${ic('close')}</button>`;
@@ -992,7 +993,7 @@ document.addEventListener('click',e=>{
  if('lpknew'in d){pull();draft.lnew=true;sheet();$('#f-lnew')?.focus();return}
  if('repopen'in d){pull();draft.repOpen=!draft.repOpen;sheet();(draft.repOpen?$('[data-repf]'):$('[data-repopen]'))?.focus();return}
  if(d.repf){pull();const R=draft.rep??=REP0();R.f=d.repf;if(R.f==='week'&&!R.days.length)R.days=[toD(draft.d||rel(0)).getDay()];sheet();$(`[data-repf="${d.repf}"]`)?.focus();return}
- if(d.repd!==undefined){pull();const R=draft.rep,i=+d.repd,j=R.days.indexOf(i);if(j>=0)R.days.splice(j,1);else R.days.push(i);sheet();$(`[data-repd="${i}"]`)?.focus();return}
+ if(d.repd!==undefined){pull();const R=draft.rep,i=+d.repd;R.days=repDays(R);const j=R.days.indexOf(i);if(j>=0)R.days.splice(j,1);else R.days.push(i);const ds=[...R.days].sort().join();R.f=ds==='0,1,2,3,4,5,6'?'day':ds==='1,2,3,4,5'?'wkday':'week';sheet();$(`[data-repd="${i}"]`)?.focus();return}
  if(d.repend!==undefined){pull();const R=draft.rep;R.endOn=d.repend==='1';sheet();(R.endOn?$('#f-repend'):$('[data-repend="0"]'))?.focus();return}
  if(d.rdel){const[,rid,k]=d.rdel.split('~');lastFocus=b;draft={k:'rask',rid,d:k};sheet();$('[data-rdel1]')?.focus();return}
  if('rdel1'in d||'rdelall'in d){const r=(S.reps||[]).find(x=>x.id===draft?.rid),k=draft?.d;if(!r)return;const old=JSON.parse(JSON.stringify(r)),i=S.reps.indexOf(r);let m;
